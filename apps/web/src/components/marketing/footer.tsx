@@ -21,6 +21,11 @@ export function Footer() {
           <p className="mt-1.5">
             {CONTACT.LOCATION} &nbsp;·&nbsp; {SITE.brand.copyright}
           </p>
+          <p className="mt-1.5">
+            <Link href="/login" className="underline underline-offset-4 hover:text-foreground">
+              Login
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

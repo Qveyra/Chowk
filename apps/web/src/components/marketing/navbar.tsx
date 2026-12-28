@@ -46,6 +46,12 @@ export function Navbar() {
         <div className="hidden items-center gap-3 md:flex">
           <ThemeToggle />
           <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-card px-5 text-[15px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            Login
+          </Link>
+          <Link
             href={demoHref}
             target={isExternalDemo ? "_blank" : undefined}
             rel={isExternalDemo ? "noopener noreferrer" : undefined}
@@ -90,7 +96,14 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
-            <div className="pt-3">
+            <div className="flex flex-col gap-2 pt-3">
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-border bg-card px-6 text-base font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                Login
+              </Link>
               <Link
                 href={demoHref}
                 target={isExternalDemo ? "_blank" : undefined}

@@ -292,7 +292,7 @@ services:
     volumes:
       - chowk-mongo:/data/db
     healthcheck:
-      test: ['CMD-SHELL', 'mongosh --quiet --eval "db.adminCommand(\'ping\').ok"']
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -477,6 +477,7 @@ printf 'GHCR_OWNER=qveyra\nAPI_TAG=sha-<old>\nWEB_TAG=sha-<old>\n' > deploy.env
 | `qveyra.com` does not load                                                                             | Tunnel DNS route missing or ingress order wrong                                                | `cloudflared tunnel route dns aman-server qveyra.com`; put `hostname: qveyra.com` before catch-all; SSL Flexible                                |
 | `pnpm audit --prod --audit-level high` fails CI                                                        | New advisory                                                                                   | Update lockfile intentionally; never use `--no-verify` commits (Husky hooks)                                                                    |
 | Docker build fails with `Cannot read file '/app/tsconfig.base.json'` / TS2339 on `@chowk/shared` types | `tsconfig.base.json` not copied into builder stage                                             | `COPY ... tsconfig.base.json ./` in both `Dockerfile.api` and `Dockerfile.web` (fixed in `587deb0`)                                             |
+| `docker compose config` → `yaml: line 9: did not find expected ',' or ']'`                             | `\'` escape inside YAML single-quoted healthcheck string                                       | Use quote-free `test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]`                                               |
 | `ci.yml` fails at `pnpm --filter @chowk/api test:cov` (coverage thresholds)                            | Pre-existing upstream gap: dormant `tracking.service.ts` has 8.4% coverage; all 239 tests pass | Do **not** lower thresholds (CONTRIBUTING.md forbids it); add tests in a separate feature PR. Deploy workflow builds directly and is unaffected |
 | `e2e/shops-catalog.e2e-spec.ts` failed on extra `businessTypes` key                                    | Stale test expectation vs `public-shop.dto.ts`                                                 | Added `"businessTypes"` to the expected public shop keys (fixed in `587deb0`)                                                                   |
 

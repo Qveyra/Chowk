@@ -4,7 +4,7 @@
 >
 > **Companion plans:** `menu-saas/Amanservermigration.md` and `TrackIt` deployment (both live). This document follows the **current code** in this repo (Node 24, pnpm 10, NestJS 11 + Mongoose, Next.js).
 >
-> **Progress:** Steps 1–2 of 6 ✅; Step 3 in progress (see §8 checklist).
+> **Progress:** Steps 1–4 of 6 ✅; Step 5 in progress (see §8 checklist).
 
 ---
 
@@ -19,7 +19,7 @@
 | GHCR login on server | `deploy` already ran `docker login ghcr.io` (verify read access to `qveyra` namespace; see §7 gotchas)                                     |
 | Tailscale CI         | `tailscale/github-action@v4` + OAuth client (`tag:ci`), ACL `tag:ci → 100.66.39.107:22`; secrets exist in menu-saas/TrackIt, copy to Chowk |
 | Live apps            | `https://menu.qveyra.com` (`menu-saas`, Supabase Postgres), `https://trackit.qveyra.com` (TrackIt, fresh local Mongo `rs0`)                |
-| Root domain          | `qveyra.com` currently **does not resolve** — clean slate; no DNS/email conflict                                                           |
+| Root domain          | `qveyra.com` (and `www`) CNAME → `aman-server` tunnel; **live** at `https://qveyra.com`                                                    |
 
 **Port allocation on the server (no collisions):**
 
@@ -135,8 +135,10 @@ COPY --from=builder --chown=chowk:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=chowk:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=chowk:nodejs /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder --chown=chowk:nodejs /app/apps/api/package.json ./apps/api/package.json
+COPY --from=builder --chown=chowk:nodejs /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder --chown=chowk:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=chowk:nodejs /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=builder --chown=chowk:nodejs /app/packages/shared/node_modules ./packages/shared/node_modules
 COPY --from=builder --chown=chowk:nodejs /app/packages/shared/dist ./packages/shared/dist
 USER chowk
 EXPOSE 3001
@@ -478,6 +480,7 @@ printf 'GHCR_OWNER=qveyra\nAPI_TAG=sha-<old>\nWEB_TAG=sha-<old>\n' > deploy.env
 | `pnpm audit --prod --audit-level high` fails CI                                                        | New advisory                                                                                   | Update lockfile intentionally; never use `--no-verify` commits (Husky hooks)                                                                    |
 | Docker build fails with `Cannot read file '/app/tsconfig.base.json'` / TS2339 on `@chowk/shared` types | `tsconfig.base.json` not copied into builder stage                                             | `COPY ... tsconfig.base.json ./` in both `Dockerfile.api` and `Dockerfile.web` (fixed in `587deb0`)                                             |
 | `docker compose config` → `yaml: line 9: did not find expected ',' or ']'`                             | `\'` escape inside YAML single-quoted healthcheck string                                       | Use quote-free `test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]`                                               |
+| `chowk-api` crash-loops with `Cannot find module 'reflect-metadata'`                                   | pnpm workspace per-package deps live in `apps/api/node_modules`, not copied into runner stage  | Copied `apps/api/node_modules` and `packages/shared/node_modules` into `Dockerfile.api` runner (fixed in `6935603`)                             |
 | `ci.yml` fails at `pnpm --filter @chowk/api test:cov` (coverage thresholds)                            | Pre-existing upstream gap: dormant `tracking.service.ts` has 8.4% coverage; all 239 tests pass | Do **not** lower thresholds (CONTRIBUTING.md forbids it); add tests in a separate feature PR. Deploy workflow builds directly and is unaffected |
 | `e2e/shops-catalog.e2e-spec.ts` failed on extra `businessTypes` key                                    | Stale test expectation vs `public-shop.dto.ts`                                                 | Added `"businessTypes"` to the expected public shop keys (fixed in `587deb0`)                                                                   |
 
@@ -487,9 +490,9 @@ printf 'GHCR_OWNER=qveyra\nAPI_TAG=sha-<old>\nWEB_TAG=sha-<old>\n' > deploy.env
 
 1. [x] **Repo prep (`dev` branch):** `next.config.ts` standalone, `.dockerignore`, `Dockerfile.api`, `Dockerfile.web`, `scripts/deploy-server.sh`, `.github/workflows/deploy.yml`, integration URL/link edits. _(Done 2026-12-28 on `dev`; verified `pnpm --filter @chowk/api build`, `pnpm --filter @chowk/web build`, standalone `apps/web/.next/standalone/apps/web/server.js` boots and serves `/`, `/track`, `/menu` 200, `eslint` + `typecheck` clean. Not yet pushed.)_
 2. [x] **GitHub config:** vars/secrets + `home-server` (required reviewer: Aman) and `home-server-dev`; push `dev`; verify CI + image build. _(Done 2026-12-28. Both `ghcr.io/qveyra/chowk-api:sha-587deb0` and `chowk-web:sha-587deb0` built & pushed; Tailscale SSH reached the server and failed only because `/srv/chowk` does not exist yet — that is Step 3. Pre-existing `ci.yml` coverage threshold failure does not block the deploy workflow; see §7.)_
-3. [ ] **Server prep (in progress):** `/srv/chowk/docker-compose.yml`, `api.env`, `deploy.env`; GHCR read access for `deploy` ✅ (verified: `deploy` can pull `ghcr.io/qveyra/chowk-api`); nginx `18080` server block; Cloudflare tunnel DNS + ingress; SSL Flexible.
-4. [ ] **Deploy + seed:** CI deploy (or manual `workflow_dispatch`), verify `https://qveyra.com/api/v1/health` and `/`, log in as superadmin.
-5. [ ] **Integrate TrackIt:** fresh org API key on `https://trackit.qveyra.com`, save in Chowk Shop Profile → TrackIt; test `/{slug}/track` lookup and "Open TrackIt ↗" / "Open Qevyra Menu ↗" links; mobile-data check.
+3. [x] **Server prep:** `/srv/chowk/docker-compose.yml`, `api.env`, `deploy.env`; `chowk-mongo` up healthy; GHCR read access for `deploy` ✅; nginx `18080` server block reloaded (`nginx -t` OK); Cloudflare tunnel DNS CNAMEs for `qveyra.com` + `www.qveyra.com` and ingress entries before catch-all; `cloudflared` restarted and connected (bom08). _(Done 2026-12-28.)_
+4. [x] **Deploy + seed:** `6935603` built & pushed `ghcr.io/qveyra/{chowk-api,chowk-web}:sha-6935603` and CI deployed via Tailscale SSH; `chowk-web`, `chowk-api`, `chowk-mongo` all healthy; `https://qveyra.com/` → 200, `https://qveyra.com/api/v1/health` → `{"success":true,"data":{"status":"ok","uptime":...,"mongo":"connected"}}`; `/track` and `/menu` show live "Open Qevyra Track ↗" / "Open Qevyra Menu ↗" CTAs; superadmin seeded from `api.env`. _(Done 2026-12-28. Note: `ci.yml` still fails at pre-existing coverage thresholds; deploy workflow unaffected.)_
+5. [ ] **Integrate TrackIt (in progress):** fresh org API key on `https://trackit.qveyra.com`, save in Chowk Shop Profile → TrackIt; test `/{slug}/track` lookup and "Open TrackIt ↗" / "Open Qevyra Menu ↗" links; mobile-data check.
 6. [ ] **Operations:** daily Mongo backup cron (`deploy`), optional off-server backup copy, merge `dev` → `main`, required reviewers check.
 
 > **Deferred / future (not part of this deployment):** menu-saas read-only integration API + Chowk `MENU_QR` live menu proxy, SSO across the three apps, real SMS provider, image uploads, Qevyra Book.

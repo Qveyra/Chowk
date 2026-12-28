@@ -20,3 +20,11 @@ export function getLiveExampleHref(): string {
   }
   return "/contact";
 }
+
+export function getTrackitAppHref(): string {
+  return process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com";
+}
+
+export function getMenuAppHref(): string {
+  return process.env.NEXT_PUBLIC_MENU_URL || "https://menu.qveyra.com";
+}

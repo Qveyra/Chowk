@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getMenuAppHref } from "../../../content/contact";
 import { QrCode } from "lucide-react";
 import { CtaBand } from "../../../components/marketing/cta-band";
 import { FaqAccordion } from "../../../components/marketing/faq-section";
@@ -32,6 +33,11 @@ export default function MenuProductPage() {
         primaryCta={{
           label: menuPage.primaryCta,
           href: "/contact",
+        }}
+        secondaryCta={{
+          label: "Open Qevyra Menu ↗",
+          href: getMenuAppHref(),
+          external: true,
         }}
       />
 

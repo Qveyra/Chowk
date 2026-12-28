@@ -266,6 +266,24 @@ export function ShopProfileEditor({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <a
+          href={process.env.NEXT_PUBLIC_MENU_URL || "https://menu.qveyra.com"}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          Open Qevyra Menu ↗
+        </a>
+        <a
+          href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com"}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          Open Qevyra Track ↗
+        </a>
+      </div>
       <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
       {activeTab === "basic" && mode === "superadmin" ? (
@@ -729,7 +747,7 @@ export function ShopProfileEditor({
                   : "Not connected"}
               </span>
               <a
-                href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://track-it-web-five.vercel.app"}
+                href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"

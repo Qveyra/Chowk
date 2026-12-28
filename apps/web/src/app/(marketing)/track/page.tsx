@@ -7,7 +7,7 @@ import { TrackingPhoneMockup } from "../../../components/marketing/tracking-phon
 import { Card } from "../../../components/ui/card";
 import { Chip } from "../../../components/ui/chip";
 import { Section } from "../../../components/ui/section";
-import { getDemoHref, getLiveExampleHref } from "../../../content/contact";
+import { getDemoHref, getTrackitAppHref } from "../../../content/contact";
 import { SITE } from "../../../content/site";
 
 const { trackPage } = SITE;
@@ -25,8 +25,7 @@ export const metadata: Metadata = {
 export default function TrackProductPage() {
   const demoHref = getDemoHref();
   const isExternalDemo = demoHref.startsWith("http");
-  const liveExampleHref = getLiveExampleHref();
-  const isExternalExample = liveExampleHref.startsWith("http");
+  const trackitAppHref = getTrackitAppHref();
 
   return (
     <>
@@ -40,9 +39,9 @@ export default function TrackProductPage() {
           external: isExternalDemo,
         }}
         secondaryCta={{
-          label: trackPage.secondaryCta,
-          href: liveExampleHref,
-          external: isExternalExample,
+          label: "Open Qevyra Track ↗",
+          href: trackitAppHref,
+          external: true,
         }}
       />
 

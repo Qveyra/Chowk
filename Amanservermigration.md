@@ -4,7 +4,7 @@
 >
 > **Companion plans:** `menu-saas/Amanservermigration.md` and `TrackIt` deployment (both live). This document follows the **current code** in this repo (Node 24, pnpm 10, NestJS 11 + Mongoose, Next.js).
 >
-> **Progress:** Steps 1–2 of 6 ✅ (see §8 checklist).
+> **Progress:** Steps 1–2 of 6 ✅; Step 3 in progress (see §8 checklist).
 
 ---
 
@@ -369,6 +369,8 @@ sudo -u deploy chmod 600 /srv/chowk/api.env
 ```
 
 > `TRACKIT_ENCRYPTION_KEY` **must stay constant** — changing it later makes existing encrypted per-shop TrackIt API keys undecryptable. `SMS_PROVIDER=disabled` is mandatory in production (`config.ts` enforces it). Swagger is off by default in production; set `SWAGGER_ENABLED=true` only temporarily if needed.
+>
+> **GHCR read access already verified:** `deploy`'s existing `ghcr.io` login can pull `ghcr.io/qveyra/chowk-api:sha-587deb0` — no new PAT needed.
 
 ### 4.3 nginx on `18080` — add `qveyra.com` server block
 
@@ -376,7 +378,7 @@ Append to `/etc/nginx/sites-available/apps` (before any catch-all):
 
 ```nginx
 server {
-    listen 127.0.0.1:18080;
+    listen 18080;
     server_name qveyra.com www.qveyra.com;
     client_max_body_size 10m;
 
@@ -386,7 +388,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
         proxy_read_timeout 60s;
     }
 
@@ -396,7 +398,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
     }
 }
 ```
@@ -484,7 +486,7 @@ printf 'GHCR_OWNER=qveyra\nAPI_TAG=sha-<old>\nWEB_TAG=sha-<old>\n' > deploy.env
 
 1. [x] **Repo prep (`dev` branch):** `next.config.ts` standalone, `.dockerignore`, `Dockerfile.api`, `Dockerfile.web`, `scripts/deploy-server.sh`, `.github/workflows/deploy.yml`, integration URL/link edits. _(Done 2026-12-28 on `dev`; verified `pnpm --filter @chowk/api build`, `pnpm --filter @chowk/web build`, standalone `apps/web/.next/standalone/apps/web/server.js` boots and serves `/`, `/track`, `/menu` 200, `eslint` + `typecheck` clean. Not yet pushed.)_
 2. [x] **GitHub config:** vars/secrets + `home-server` (required reviewer: Aman) and `home-server-dev`; push `dev`; verify CI + image build. _(Done 2026-12-28. Both `ghcr.io/qveyra/chowk-api:sha-587deb0` and `chowk-web:sha-587deb0` built & pushed; Tailscale SSH reached the server and failed only because `/srv/chowk` does not exist yet — that is Step 3. Pre-existing `ci.yml` coverage threshold failure does not block the deploy workflow; see §7.)_
-3. [ ] **Server prep:** `/srv/chowk/docker-compose.yml`, `api.env`, `deploy.env`; GHCR read access for `deploy`; nginx `18080` server block; Cloudflare tunnel DNS + ingress; SSL Flexible.
+3. [ ] **Server prep (in progress):** `/srv/chowk/docker-compose.yml`, `api.env`, `deploy.env`; GHCR read access for `deploy` ✅ (verified: `deploy` can pull `ghcr.io/qveyra/chowk-api`); nginx `18080` server block; Cloudflare tunnel DNS + ingress; SSL Flexible.
 4. [ ] **Deploy + seed:** CI deploy (or manual `workflow_dispatch`), verify `https://qveyra.com/api/v1/health` and `/`, log in as superadmin.
 5. [ ] **Integrate TrackIt:** fresh org API key on `https://trackit.qveyra.com`, save in Chowk Shop Profile → TrackIt; test `/{slug}/track` lookup and "Open TrackIt ↗" / "Open Qevyra Menu ↗" links; mobile-data check.
 6. [ ] **Operations:** daily Mongo backup cron (`deploy`), optional off-server backup copy, merge `dev` → `main`, required reviewers check.

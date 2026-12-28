@@ -246,6 +246,7 @@ describe("shops, catalog isolation, and public API (e2e)", () => {
         "about",
         "openingHours",
         "businessType",
+        "businessTypes",
         "defaultLanguage",
         "enabledLanguages",
         "featuredItems",

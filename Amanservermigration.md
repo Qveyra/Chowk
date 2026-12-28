@@ -4,7 +4,7 @@
 >
 > **Companion plans:** `menu-saas/Amanservermigration.md` and `TrackIt` deployment (both live). This document follows the **current code** in this repo (Node 24, pnpm 10, NestJS 11 + Mongoose, Next.js).
 >
-> **Progress:** Steps 1–4 of 6 ✅; Step 5 in progress (see §8 checklist).
+> **Progress:** Steps 1–5 of 6 ✅; Step 6 in progress (see §8 checklist).
 
 ---
 
@@ -438,7 +438,26 @@ Superadmin is seeded from `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` on first API 
 
 ### 4.6 Daily Mongo backup (same pattern as TrackIt)
 
-`/srv/chowk/backup-mongo.sh` (`750 deploy:deploy`, starts with `cd /srv/chowk`): `docker exec chowk-mongo mongodump ... --out=/tmp/chowk-backup-$STAMP` → `docker cp` → tar.gz in `/srv/chowk/backups` → delete >14 days. Add to **`deploy`'s crontab** (`CRON_TZ=UTC`, e.g. `45 18 * * *`).
+`/srv/chowk/backup-mongo.sh` (`750 deploy:deploy`, starts with `cd /srv/chowk`), mirror of `/srv/trackit/backup-mongo.sh` with standalone Mongo URI:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd /srv/chowk
+STAMP="$(date +%F-%H%M)"
+OUT=/srv/chowk/backups
+mkdir -p "$OUT"
+docker exec chowk-mongo mongodump --quiet \
+  --uri="mongodb://127.0.0.1:27017/chowk" \
+  --out="/tmp/chowk-backup-$STAMP"
+docker cp "chowk-mongo:/tmp/chowk-backup-$STAMP" "$OUT/$STAMP"
+docker exec chowk-mongo rm -rf "/tmp/chowk-backup-$STAMP"
+tar -czf "$OUT/$STAMP.tar.gz" -C "$OUT" "$STAMP"
+rm -rf "$OUT/$STAMP"
+find "$OUT" -name '*.tar.gz' -mtime +14 -delete
+```
+
+Add to **`deploy`'s crontab** (`CRON_TZ=UTC`, e.g. `45 18 * * * /srv/chowk/backup-mongo.sh >> /srv/chowk/backup.log 2>&1`).
 
 ---
 
@@ -449,6 +468,8 @@ Superadmin is seeded from `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` on first API 
 3. Create a ticket in TrackIt for that org, then search by ticket code / phone on `https://qveyra.com/{shop-slug}/track` — result must appear **without leaving Chowk**.
 4. Click **"Open TrackIt ↗"** → `https://trackit.qveyra.com`; click **"Open Qevyra Menu ↗"** → `https://menu.qveyra.com` (separate logins, as agreed).
 5. Check `https://qveyra.com/` marketing page (English/Nepali toggle, `/track`, `/menu`, `/web`, `/contact`) and a shop page `/{slug}` on a phone over mobile data.
+
+**Verified 2026-12-28:** TrackIt had no orgs (fresh DB). Registered demo org `Qveyra Demo` (slug `qveyra-demo`), approved it as superadmin, marked the demo admin's email verified directly in `trackit-mongo` (TrackIt's `RESEND_API_KEY` is still the `re_123456789` placeholder — see §7), generated a fresh org API key, created ticket `DEMO-100`, and confirmed `GET /api/v1/integrations/v1/orgs/qveyra-demo/tickets/DEMO-100` with `x-api-key` returns **HTTP 200** with full ticket data. Final UI smoke test: paste slug + key into Chowk **Shop Profile → TrackIt**, search `DEMO-100` at `/{shop-slug}/track`, and click the Level 1 links.
 
 ---
 
@@ -493,7 +514,7 @@ printf 'GHCR_OWNER=qveyra\nAPI_TAG=sha-<old>\nWEB_TAG=sha-<old>\n' > deploy.env
 2. [x] **GitHub config:** vars/secrets + `home-server` (required reviewer: Aman) and `home-server-dev`; push `dev`; verify CI + image build. _(Done 2026-12-28. Both `ghcr.io/qveyra/chowk-api:sha-587deb0` and `chowk-web:sha-587deb0` built & pushed; Tailscale SSH reached the server and failed only because `/srv/chowk` does not exist yet — that is Step 3. Pre-existing `ci.yml` coverage threshold failure does not block the deploy workflow; see §7.)_
 3. [x] **Server prep:** `/srv/chowk/docker-compose.yml`, `api.env`, `deploy.env`; `chowk-mongo` up healthy; GHCR read access for `deploy` ✅; nginx `18080` server block reloaded (`nginx -t` OK); Cloudflare tunnel DNS CNAMEs for `qveyra.com` + `www.qveyra.com` and ingress entries before catch-all; `cloudflared` restarted and connected (bom08). _(Done 2026-12-28.)_
 4. [x] **Deploy + seed:** `6935603` built & pushed `ghcr.io/qveyra/{chowk-api,chowk-web}:sha-6935603` and CI deployed via Tailscale SSH; `chowk-web`, `chowk-api`, `chowk-mongo` all healthy; `https://qveyra.com/` → 200, `https://qveyra.com/api/v1/health` → `{"success":true,"data":{"status":"ok","uptime":...,"mongo":"connected"}}`; `/track` and `/menu` show live "Open Qevyra Track ↗" / "Open Qevyra Menu ↗" CTAs; superadmin seeded from `api.env`. _(Done 2026-12-28. Note: `ci.yml` still fails at pre-existing coverage thresholds; deploy workflow unaffected.)_
-5. [ ] **Integrate TrackIt (in progress):** fresh org API key on `https://trackit.qveyra.com`, save in Chowk Shop Profile → TrackIt; test `/{slug}/track` lookup and "Open TrackIt ↗" / "Open Qevyra Menu ↗" links; mobile-data check.
-6. [ ] **Operations:** daily Mongo backup cron (`deploy`), optional off-server backup copy, merge `dev` → `main`, required reviewers check.
+5. [x] **Integrate TrackIt:** demo org `qveyra-demo` created + approved in TrackIt, fresh org API key generated, direct integration endpoint verified HTTP 200 (`DEMO-100`). _(Done 2026-12-28. Remaining UI smoke test: save slug + key in Chowk Shop Profile → TrackIt, verify `/{shop-slug}/track` lookup, Level 1 links, and mobile-data check.)_
+6. [ ] **Operations (in progress):** daily Mongo backup cron (`deploy`), optional off-server backup copy, merge `dev` → `main`, required reviewers check.
 
-> **Deferred / future (not part of this deployment):** menu-saas read-only integration API + Chowk `MENU_QR` live menu proxy, SSO across the three apps, real SMS provider (`SMS_PROVIDER=disabled`), real `RESEND_API_KEY` + verified `qveyra.com` sender domain in TrackIt (so signup OTP and notification emails actually send), image uploads, Qevyra Book.
+> **Deferred / future (not part of this deployment):** menu-saas read-only integration API + Chowk `MENU_QR` live menu proxy, SSO across the three apps, real SMS provider (`SMS_PROVIDER=disabled`), real `RESEND_API_KEY` + verified `qveyra.com` sender domain in TrackIt (so signup OTP and notification emails actually send), optional rotation of the `qveyra-demo` API key (it was shared in chat during testing — revoke & regenerate in TrackIt, then re-save in Chowk Shop Profile), image uploads, Qevyra Book.

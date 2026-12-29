@@ -6,9 +6,10 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- Local-disk image upload support (`UploadsModule`, `POST /api/v1/uploads/images`, `GET /api/v1/uploads/:folder/:filename`, `UPLOAD_DIR`/`PUBLIC_API_URL`) and reusable `ImageUploadField` wired into shop logo/hero, template sections, catalog items, and superadmin ads.
 - TrackIt API integration for `TRACKING` shops: encrypted per-shop `trackitOrgSlug` and `trackitApiKey` configuration in `/admin` and `/superadmin` (`ShopProfileEditor`), server-side proxy in `TrackingService.publicTrack`, and `TRACKIT_API_URL` / `TRACKIT_ENCRYPTION_KEY` config.
 - Rebuilt `TRACKING` template (`/speedy-garage`, `/speedy-garage/track`) using shared shop components, inline tracking lookup hero, 3-step `howTrackingWorksSection` (with console editor and additive schema), friendly bilingual tracking statuses, skeleton loader, retryable error states, and `speedy-garage` demo seed updates.
-- Qevyra marketing website (`/` Home, `/web`, `/track`, `/book`, `/menu`, `/how-it-works`, `/about`, `/contact`), design tokens, `next-themes` light/dark mode, SVG Q-mark `<Logo />` and favicon, `src/content/site.ts` and `src/content/contact.ts` placeholders, per-page metadata, `og-placeholder.webp`, `sitemap.xml`, and `robots.txt`.
+- Qveyra marketing website (`/` Home, `/web`, `/track`, `/book`, `/menu`, `/how-it-works`, `/about`, `/contact`), design tokens, `next-themes` light/dark mode, SVG Q-mark `<Logo />` and favicon, `src/content/site.ts` and `src/content/contact.ts` placeholders, per-page metadata, `og-placeholder.webp`, `sitemap.xml`, and `robots.txt`.
 - Prominent shop website link in `ShopHeader` and non-full `ShopFooter` variants (`websiteHref` in `apps/web/src/lib/shop-helpers.ts`) when `shop.social.website` is configured.
 - Multi-category shop support (`businessTypes` on `Shop`, `CreateShopDto`, `ShopResponseDto`, `PublicShopDto`, and superadmin shop create/edit forms), with `GET /public/shops/:slug/ads` excluding ads from any of the shop's categories (`$nin`).
 - Per-shop custom `themeColor` (`#RRGGBB`) in `@chowk/shared`, `ShopsModule`, `PublicShopDto`, and `ShopProfileEditor`, plus site-wide light/dark mode (`ThemeProvider`, `.dark` tokens, `ThemeToggle`).

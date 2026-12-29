@@ -314,6 +314,13 @@ export interface PublicAd {
   linkUrl: string;
 }
 
+export interface UploadedImageDto {
+  url: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface AdDto {
   _id: string;
   title: Record<string, string>;

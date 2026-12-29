@@ -3,7 +3,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import cookieParser from "cookie-parser";
 import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
-import { API_PREFIX, API_VERSION, HEADERS } from "@chowk/shared";
+import { API_PREFIX, API_VERSION, HEADERS, UPLOAD_LIMITS } from "@chowk/shared";
 import { AppException } from "./common/app-exception";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 import { ResponseInterceptor } from "./common/interceptors/response.interceptor";
@@ -12,6 +12,7 @@ import type { AppConfig } from "./config";
 
 export function configureApp(app: NestExpressApplication, config: AppConfig): void {
   app.set("trust proxy", config.TRUST_PROXY);
+  app.useBodyParser("json", { limit: UPLOAD_LIMITS.JSON_BODY_LIMIT });
   app.setGlobalPrefix(API_PREFIX + "/" + API_VERSION);
   const defaultHelmet = helmet();
   const docsHelmet = helmet({

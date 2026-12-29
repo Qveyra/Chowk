@@ -15,3 +15,5 @@ apps/web/playwright-report/
 *.tsbuildinfo
 apps/web/next-env.d.ts
 .trackit-ref/
+/uploads/
+/apps/api/uploads/

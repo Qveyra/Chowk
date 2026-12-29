@@ -68,6 +68,110 @@ export function mapHref(location?: PublicShopLocation | null): string | null {
   return null;
 }
 
+export function extractCoordsFromMapUrl(url: string): { lat: number; lng: number } | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  // Match !3d<lat>!4d<lng> (most accurate pin coordinates in Google Maps place URLs)
+  const pinMatch = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(trimmed);
+  if (pinMatch?.[1] && pinMatch[2]) {
+    const lat = Number(pinMatch[1]);
+    const lng = Number(pinMatch[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lng) <= 180
+    ) {
+      return { lat, lng };
+    }
+  }
+
+  // Match @<lat>,<lng>
+  const atMatch = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(trimmed);
+  if (atMatch?.[1] && atMatch[2]) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lng) <= 180
+    ) {
+      return { lat, lng };
+    }
+  }
+
+  // Match query params ?q=lat,lng / ?query=lat,lng / ?ll=lat,lng / ?center=lat,lng
+  try {
+    const parsed = new URL(trimmed);
+    for (const key of ["q", "query", "ll", "center"]) {
+      const val = parsed.searchParams.get(key)?.trim();
+      if (!val) continue;
+      const coordMatch = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(val);
+      if (coordMatch?.[1] && coordMatch[2]) {
+        const lat = Number(coordMatch[1]);
+        const lng = Number(coordMatch[2]);
+        if (
+          Number.isFinite(lat) &&
+          Number.isFinite(lng) &&
+          Math.abs(lat) <= 90 &&
+          Math.abs(lng) <= 180
+        ) {
+          return { lat, lng };
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export function googleMapsEmbedSrc(location?: PublicShopLocation | null): string | null {
+  if (!location) return null;
+  const mapUrl = location.mapUrl?.trim();
+
+  if (mapUrl) {
+    try {
+      const parsed = new URL(mapUrl);
+      if (
+        (parsed.hostname.endsWith("google.com") || parsed.hostname.endsWith("google.com.np")) &&
+        parsed.searchParams.get("output") === "embed"
+      ) {
+        return mapUrl;
+      }
+
+      const coords = extractCoordsFromMapUrl(mapUrl);
+      if (coords) {
+        return `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=16&output=embed`;
+      }
+
+      // Extract ?q=<place> or /place/<name>
+      const q = parsed.searchParams.get("q") ?? parsed.searchParams.get("query");
+      if (q?.trim()) {
+        return `https://maps.google.com/maps?q=${encodeURIComponent(q.trim())}&z=16&output=embed`;
+      }
+      const placeMatch = /\/maps\/place\/([^/]+)/.exec(parsed.pathname);
+      if (placeMatch?.[1]) {
+        const place = decodeURIComponent(placeMatch[1]).replace(/\+/g, " ").trim();
+        if (place) {
+          return `https://maps.google.com/maps?q=${encodeURIComponent(place)}&z=16&output=embed`;
+        }
+      }
+    } catch {
+      // Ignore invalid URL and fall back below
+    }
+  }
+
+  if (typeof location.lat === "number" && typeof location.lng === "number") {
+    return `https://maps.google.com/maps?q=${location.lat},${location.lng}&z=16&output=embed`;
+  }
+
+  return null;
+}
+
 export function websiteHref(url?: string | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();

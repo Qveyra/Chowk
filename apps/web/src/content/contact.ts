@@ -9,7 +9,7 @@ export const CONTACT = {
 export function getDemoHref(): string {
   const digits = CONTACT.WHATSAPP.replace(/\D/g, "");
   if (digits.length >= 7) {
-    return `https://wa.me/${digits}?text=${encodeURIComponent("Hi Qevyra, I would like to book a free demo.")}`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent("Hi Qveyra, I would like to book a free demo.")}`;
   }
   return "/contact";
 }

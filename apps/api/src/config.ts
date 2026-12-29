@@ -28,6 +28,8 @@ export const envSchema = z
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     TRACKIT_API_URL: z.string().url().optional(),
     TRACKIT_ENCRYPTION_KEY: z.string().min(32).optional(),
+    UPLOAD_DIR: z.string().min(1).default("uploads"),
+    PUBLIC_API_URL: z.string().url().optional(),
   })
   .transform((env) => ({
     ...env,

@@ -151,5 +151,20 @@ export const ERROR_CODES = {
     status: 404,
     message: "Ad does not exist",
   },
+  UPLOAD_INVALID_TYPE: {
+    code: "UPLOAD_INVALID_TYPE",
+    status: 422,
+    message: "Only JPEG, PNG, WebP, and GIF images are allowed",
+  },
+  UPLOAD_TOO_LARGE: {
+    code: "UPLOAD_TOO_LARGE",
+    status: 413,
+    message: "Image must be 5 MB or smaller",
+  },
+  UPLOAD_NOT_FOUND: {
+    code: "UPLOAD_NOT_FOUND",
+    status: 404,
+    message: "Uploaded file not found",
+  },
 } as const;
 export type ErrorCode = keyof typeof ERROR_CODES;

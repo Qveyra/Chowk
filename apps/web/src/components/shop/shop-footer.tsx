@@ -2,6 +2,7 @@ import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import type { PublicShop, PublicShopHours } from "@chowk/shared";
 import { Container } from "../ui/container";
 import {
+  googleMapsEmbedSrc,
   isOpenNow,
   localized,
   mapHref,
@@ -74,8 +75,7 @@ export function ShopFooter({ shop, lang }: { shop: PublicShop; lang: string }) {
   const websiteLink = websiteHref(shop.social?.website);
   const phoneLink = telHref(shop.contact?.phone);
   const waLink = whatsappHref(shop.contact?.whatsapp);
-  const hasCoords =
-    typeof shop.location?.lat === "number" && typeof shop.location?.lng === "number";
+  const embedSrc = googleMapsEmbedSrc(shop.location);
 
   const socialLinks = [
     { label: "Facebook", url: shop.social?.facebook },
@@ -91,19 +91,19 @@ export function ShopFooter({ shop, lang }: { shop: PublicShop; lang: string }) {
       <Container className="py-8">
         {config.footerVariant === "full" ? (
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {address || locationLink || hasCoords ? (
+            {address || locationLink || embedSrc ? (
               <div className="space-y-3">
                 <h2 className="text-base font-semibold text-foreground">
                   {lang === "ne" ? "हामीलाई भेट्नुहोस्" : "Visit us"}
                 </h2>
                 {address ? <p className="text-sm text-muted-foreground">{address}</p> : null}
-                {hasCoords ? (
+                {embedSrc ? (
                   <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-border bg-muted">
                     <iframe
-                      title={`${name} map`}
+                      title={`${name} Google Maps`}
                       loading="lazy"
                       className="h-full w-full border-0"
-                      src={`https://maps.google.com/maps?q=${shop.location!.lat},${shop.location!.lng}&z=16&output=embed`}
+                      src={embedSrc}
                     />
                   </div>
                 ) : null}
@@ -115,7 +115,7 @@ export function ShopFooter({ shop, lang }: { shop: PublicShop; lang: string }) {
                     className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-text underline"
                   >
                     {isGeneral ? <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-                    <span>{lang === "ne" ? "नक्सामा हेर्नुहोस्" : "Open in maps"}</span>
+                    <span>{lang === "ne" ? "गुगल नक्सामा हेर्नुहोस्" : "Open in Google Maps"}</span>
                   </a>
                 ) : null}
               </div>
@@ -247,7 +247,7 @@ export function ShopFooter({ shop, lang }: { shop: PublicShop; lang: string }) {
                 {lang === "ne" ? "वेबसाइट हेर्नुहोस्" : "Visit website"}
               </a>
             ) : null}
-            <p>Powered by Qevyra</p>
+            <p>Powered by Qveyra</p>
           </div>
         </div>
       </Container>

@@ -9,7 +9,7 @@ export const DEFAULT_TEMPLATE_COLORS: Record<`${TemplateType}`, string> = {
 };
 
 export const SHOP_THEME_PRESETS = [
-  { name: "Qevyra Violet", hex: "#6D28D9" },
+  { name: "Qveyra Violet", hex: "#6D28D9" },
   { name: "Royal Blue", hex: "#1D4ED8" },
   { name: "Teal", hex: "#0F766E" },
   { name: "Forest Green", hex: "#15803D" },

@@ -45,6 +45,16 @@ const TEMPLATE_CARDS: Array<{
   },
 ];
 
+function slugifyShopName(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)
+    .replace(/-+$/, "");
+}
+
 export default function NewShopPage() {
   const { authedFetch } = useAuth();
   const router = useRouter();
@@ -53,6 +63,7 @@ export default function NewShopPage() {
 
   const [templateType, setTemplateType] = useState<`${TemplateType}`>("GENERAL");
   const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [nameEn, setNameEn] = useState("");
   const [nameNe, setNameNe] = useState("");
   const [businessTypes, setBusinessTypes] = useState<BusinessType[]>(["KIRANA"]);
@@ -83,9 +94,11 @@ export default function NewShopPage() {
         body: JSON.stringify(payload),
       }),
     onSuccess: (res) => {
+      const shopId = String(res.data._id);
+      queryClient.setQueryData(["superadmin", "shops", shopId], res);
       queryClient.invalidateQueries({ queryKey: ["superadmin", "shops"] });
       showToast("Shop created.", "success");
-      router.push(`/superadmin/shops/${res.data._id}`);
+      router.replace(`/superadmin/shops/${shopId}`);
     },
     onError: (error) => {
       setFieldErrors(extractFieldErrors(error));
@@ -183,20 +196,30 @@ export default function NewShopPage() {
           <h2 className="text-lg font-bold">2. Shop details</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
-              label="Slug"
-              required
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="my-shop"
-              error={fieldErrors.slug ?? liveSlugError}
-              hint="Public URL: /{slug}. Reserved slugs (admin, api, login, etc.) are blocked."
-            />
-            <Input
               label="Shop name (English)"
               required
               value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setNameEn(nextName);
+                if (!slugTouched) {
+                  setSlug(slugifyShopName(nextName));
+                }
+              }}
               error={fieldErrors["name.en"] ?? fieldErrors.name}
+            />
+            <Input
+              label="Slug"
+              required
+              value={slug}
+              onChange={(e) => {
+                const nextSlug = e.target.value;
+                setSlug(nextSlug);
+                setSlugTouched(nextSlug.trim().length > 0);
+              }}
+              placeholder="my-shop"
+              error={fieldErrors.slug ?? liveSlugError}
+              hint="Auto-generated from shop name (editable). Public URL: /{slug}."
             />
             <Input
               label="Shop name (Nepali)"
@@ -214,7 +237,11 @@ export default function NewShopPage() {
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium text-foreground">
-              Shop categories (select one or more; ads in these categories are hidden)
+              Shop categories
+              <span className="ml-0.5 text-destructive" aria-hidden="true">
+                *
+              </span>{" "}
+              <span className="font-normal text-muted-foreground">(Select one or more)</span>
             </p>
             <div className="flex flex-wrap gap-2">
               {BUSINESS_TYPES.map((category) => {

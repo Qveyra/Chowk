@@ -3,7 +3,7 @@
 1. **OTP hardening.** TTL deletion currently affects hourly/daily caps; send cooldown race, send ordering, verification race, `sms.enabled` with disabled provider, old data shapes, and log hygiene test. **Gate:** complete before any real SMS driver or production `SMS_PROVIDER` other than disabled.
 2. Email verification and password reset.
 3. Cap the total number of pending registrations.
-4. Image upload/storage and `next/image` optimization. Shop and catalog image URLs are accepted and rendered via plain `<img>` for now; no upload service is configured.
+4. External object storage (S3/R2/Cloudinary) and `next/image` optimization. Local-disk image upload is enabled at `/api/v1/uploads/images` (served at `/api/v1/uploads/:folder/:filename`).
 5. Public web server-to-API throttle bypass. Server fetches from Next.js share one IP against the 120/min public throttle, so an internal bypass or trusted header is needed before real traffic.
 6. On-demand revalidation (`revalidateTag`) when admins edit shop or catalog data.
 7. SEO sitemap and JSON-LD structured data for public shop pages.

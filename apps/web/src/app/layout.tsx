@@ -26,28 +26,43 @@ const notoDevanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://qevyra.example"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://qveyra.example"),
   title: {
-    default: "Qevyra — Digitalization, made simple",
-    template: "%s | Qevyra",
+    default: "Qveyra — Digitalization, made simple",
+    template: "%s | Qveyra",
   },
   description:
-    "Qevyra builds websites and simple tools for order tracking, bookings and QR dine-in menus for service and hospitality businesses in Nepal.",
+    "Qveyra builds websites and simple tools for order tracking, bookings and QR dine-in menus for service and hospitality businesses in Nepal.",
   openGraph: {
     type: "website",
-    siteName: "Qevyra",
+    siteName: "Qveyra",
     images: [
       {
-        url: "/og-placeholder.webp",
+        url: "/og-qveyra.webp",
         width: 1200,
         height: 630,
-        alt: "Qevyra — Digitalization, made simple",
+        alt: "Qveyra — Digitalization, made simple",
       },
     ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Qveyra — Digitalization, made simple",
+    description:
+      "Qveyra builds websites and simple tools for order tracking, bookings and QR dine-in menus for service and hospitality businesses in Nepal.",
+    images: ["/og-qveyra.png"],
+  },
+  icons: {
+    icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+  },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#6d28d9",
+};
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

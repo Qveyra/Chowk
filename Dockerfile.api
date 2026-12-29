@@ -29,6 +29,7 @@ COPY --from=builder --chown=chowk:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=chowk:nodejs /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder --chown=chowk:nodejs /app/packages/shared/node_modules ./packages/shared/node_modules
 COPY --from=builder --chown=chowk:nodejs /app/packages/shared/dist ./packages/shared/dist
+RUN mkdir -p /app/uploads && chown chowk:nodejs /app/uploads
 USER chowk
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

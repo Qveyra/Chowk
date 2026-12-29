@@ -86,7 +86,7 @@ export function QrGenerator({ slug, shopName }: { slug: string; shopName: string
                 <p className="font-heading font-semibold text-foreground">{entry.label}</p>
                 <p className="truncate text-xs text-muted-foreground">{entry.url}</p>
               </div>
-              <p className="text-[11px] font-medium text-muted-foreground">Powered by Qevyra</p>
+              <p className="text-[11px] font-medium text-muted-foreground">Powered by Qveyra</p>
               <a
                 href={entry.dataUrl}
                 download={`${slug}-${entry.id}.png`}

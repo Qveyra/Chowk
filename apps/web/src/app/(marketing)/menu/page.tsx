@@ -13,12 +13,12 @@ import { SITE } from "../../../content/site";
 const { menuPage } = SITE;
 
 export const metadata: Metadata = {
-  title: "Qevyra Menu",
+  title: "Qveyra Menu",
   description: menuPage.lead,
   openGraph: {
-    title: "Qevyra Menu | Qevyra",
+    title: "Qveyra Menu | Qveyra",
     description: menuPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Qevyra Menu" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Qveyra Menu" }],
   },
 };
 
@@ -35,7 +35,7 @@ export default function MenuProductPage() {
           href: "/contact",
         }}
         secondaryCta={{
-          label: "Open Qevyra Menu ↗",
+          label: "Open Qveyra Menu ↗",
           href: getMenuAppHref(),
           external: true,
         }}

@@ -139,3 +139,4 @@ export * from "./slug.js";
 export * from "./permissions.js";
 export * from "./phone.js";
 export * from "./theme.js";
+export * from "./uploads.js";

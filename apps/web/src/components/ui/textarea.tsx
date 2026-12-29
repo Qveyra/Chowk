@@ -23,6 +23,11 @@ export function Textarea({
       {label ? (
         <label htmlFor={textareaId} className="block text-sm font-medium text-foreground">
           {label}
+          {props.required ? (
+            <span className="ml-0.5 text-destructive" aria-hidden="true">
+              *
+            </span>
+          ) : null}
         </label>
       ) : null}
       <textarea

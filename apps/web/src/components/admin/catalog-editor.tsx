@@ -24,6 +24,7 @@ import { Switch } from "../ui/switch";
 import { Table } from "../ui/table";
 import { Textarea } from "../ui/textarea";
 import { useToast } from "../ui/toast";
+import { ImageUploadField } from "./image-upload-field";
 
 interface ItemFormState {
   _id?: string;
@@ -76,6 +77,7 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [itemForm, setItemForm] = useState<ItemFormState>(EMPTY_ITEM_FORM);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
+  const [itemFormError, setItemFormError] = useState<string | null>(null);
   const [deleteItemTarget, setDeleteItemTarget] = useState<CatalogItemRecord | null>(null);
 
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -186,8 +188,11 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
       showToast("Item saved.", "success");
     },
     onError: (err) => {
-      setItemErrors(extractFieldErrors(err));
-      showToast(friendlyErrorMessage(err), "error");
+      const fields = extractFieldErrors(err);
+      setItemErrors(fields);
+      const msg = friendlyErrorMessage(err);
+      setItemFormError(Object.keys(fields).length === 0 ? msg : null);
+      showToast(msg, "error");
     },
   });
 
@@ -324,12 +329,16 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
   const handleSaveItem = (event: FormEvent) => {
     event.preventDefault();
     setItemErrors({});
-    const name: Record<string, string> = { en: itemForm.nameEn.trim() };
-    if (itemForm.nameNe.trim()) name.ne = itemForm.nameNe.trim();
+    setItemFormError(null);
+    const name: Record<string, string> = {
+      en: itemForm.nameEn.trim(),
+      ne: itemForm.nameNe.trim(),
+    };
 
-    const description: Record<string, string> = {};
-    if (itemForm.descEn.trim()) description.en = itemForm.descEn.trim();
-    if (itemForm.descNe.trim()) description.ne = itemForm.descNe.trim();
+    const descEn = itemForm.descEn.trim();
+    const descNe = itemForm.descNe.trim();
+    const description: Record<string, string> | undefined =
+      descEn || descNe ? { en: descEn, ne: descNe } : undefined;
 
     const tags = itemForm.tags
       .split(",")
@@ -338,7 +347,7 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
 
     const payload: CatalogItemInput = {
       name,
-      ...(Object.keys(description).length > 0 ? { description } : {}),
+      ...(description ? { description } : {}),
       categoryId: itemForm.categoryId || null,
       ...(itemForm.price.trim() ? { price: Number(itemForm.price) } : {}),
       ...(itemForm.imageUrl.trim() ? { imageUrl: itemForm.imageUrl.trim() } : {}),
@@ -369,8 +378,10 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (!newCatEn.trim()) return;
-              const name: Record<string, string> = { en: newCatEn.trim() };
-              if (newCatNe.trim()) name.ne = newCatNe.trim();
+              const name: Record<string, string> = {
+                en: newCatEn.trim(),
+                ne: newCatNe.trim(),
+              };
               addCatMutation.mutate({ name, sortOrder: categories.length });
             }}
             className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end"
@@ -581,8 +592,10 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!renameCat || !renameEn.trim()) return;
-            const name: Record<string, string> = { en: renameEn.trim() };
-            if (renameNe.trim()) name.ne = renameNe.trim();
+            const name: Record<string, string> = {
+              en: renameEn.trim(),
+              ne: renameNe.trim(),
+            };
             updateCatMutation.mutate({ id: renameCat._id, payload: { name } });
           }}
           className="space-y-4"
@@ -625,6 +638,14 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
         title={itemForm._id ? "Edit item" : "Add item"}
       >
         <form onSubmit={handleSaveItem} className="space-y-4">
+          {itemFormError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-destructive/30 bg-card px-3 py-2 text-sm font-medium text-destructive"
+            >
+              {itemFormError}
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
               label="Name (English)"
@@ -637,6 +658,7 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
               label="Name (Nepali)"
               value={itemForm.nameNe}
               onChange={(e) => setItemForm({ ...itemForm, nameNe: e.target.value })}
+              error={itemErrors["name.ne"]}
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -644,11 +666,13 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
               label="Description (English)"
               value={itemForm.descEn}
               onChange={(e) => setItemForm({ ...itemForm, descEn: e.target.value })}
+              error={itemErrors["description.en"] ?? itemErrors.description}
             />
             <Textarea
               label="Description (Nepali)"
               value={itemForm.descNe}
               onChange={(e) => setItemForm({ ...itemForm, descNe: e.target.value })}
+              error={itemErrors["description.ne"]}
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -671,23 +695,20 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
               ]}
             />
           </div>
-          <Input
+          <ImageUploadField
             label="Image URL"
-            type="url"
             value={itemForm.imageUrl}
-            onChange={(e) => setItemForm({ ...itemForm, imageUrl: e.target.value })}
+            onChange={(url) => setItemForm({ ...itemForm, imageUrl: url })}
             error={itemErrors.imageUrl}
+            previewAlt="Item preview"
+            previewClassName="aspect-[4/3] w-40"
           />
-          {itemForm.imageUrl ? (
-            <div className="aspect-[4/3] w-40 overflow-hidden rounded-lg border border-border bg-muted">
-              <img src={itemForm.imageUrl} alt="Preview" className="h-full w-full object-cover" />
-            </div>
-          ) : null}
           <Input
             label="Tags (comma separated)"
             value={itemForm.tags}
             onChange={(e) => setItemForm({ ...itemForm, tags: e.target.value })}
             placeholder="Popular, Spicy"
+            error={itemErrors.tags}
           />
           <div className="flex flex-wrap gap-6">
             <Switch

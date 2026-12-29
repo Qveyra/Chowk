@@ -15,6 +15,7 @@ import { Spinner } from "../../../components/ui/spinner";
 import { Switch } from "../../../components/ui/switch";
 import { Table } from "../../../components/ui/table";
 import { useToast } from "../../../components/ui/toast";
+import { ImageUploadField } from "../../../components/admin/image-upload-field";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
 
@@ -285,19 +286,14 @@ export default function SuperadminAdsPage() {
               onChange={(e) => setForm({ ...form, titleNe: e.target.value })}
             />
           </div>
-          <Input
+          <ImageUploadField
             label="Image URL"
-            type="url"
-            required
             value={form.imageUrl}
-            onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+            onChange={(url) => setForm({ ...form, imageUrl: url })}
             error={fieldErrors.imageUrl}
+            previewAlt="Ad preview"
+            previewClassName="aspect-[16/10] w-48"
           />
-          {form.imageUrl ? (
-            <div className="aspect-[16/10] w-48 overflow-hidden rounded-lg border border-border bg-muted">
-              <img src={form.imageUrl} alt="Ad preview" className="h-full w-full object-cover" />
-            </div>
-          ) : null}
           <Input
             label="Link URL"
             type="url"

@@ -19,6 +19,7 @@ import { UsersModule } from "./users/users.module";
 import { SettingsModule } from "./settings/settings.module";
 import { ShopsModule } from "./shops/shops.module";
 import { TrackingModule } from "./tracking/tracking.module";
+import { UploadsModule } from "./uploads/uploads.module";
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { TrackingModule } from "./tracking/tracking.module";
     ShopsModule,
     AdsModule,
     TrackingModule,
+    UploadsModule,
     RolesModule,
     PermissionsModule,
     SeedModule,

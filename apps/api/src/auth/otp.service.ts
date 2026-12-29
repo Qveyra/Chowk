@@ -162,7 +162,7 @@ export class OtpService {
       const minutes = Math.max(1, Math.round(this.ttlMs / 60_000));
       await this.smsProvider.send({
         to: user.phone,
-        message: `Your Chowk verification code is ${code}. It expires in ${minutes} minutes.`,
+        message: `Your Qveyra verification code is ${code}. It expires in ${minutes} minutes.`,
       });
     } catch (error) {
       await this.otpModel.deleteOne({ _id: challengeId }).exec();

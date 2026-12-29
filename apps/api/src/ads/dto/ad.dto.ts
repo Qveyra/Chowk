@@ -31,12 +31,12 @@ export class CreateAdDto {
   title!: Record<string, string>;
 
   @ApiProperty({ maxLength: SHOP_LIMITS.URL })
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   imageUrl!: string;
 
   @ApiProperty({ maxLength: SHOP_LIMITS.URL })
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   linkUrl!: string;
 

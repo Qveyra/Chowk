@@ -13,12 +13,12 @@ import { SITE } from "../../../content/site";
 const { trackPage } = SITE;
 
 export const metadata: Metadata = {
-  title: "Qevyra Track",
+  title: "Qveyra Track",
   description: trackPage.lead,
   openGraph: {
-    title: "Qevyra Track | Qevyra",
+    title: "Qveyra Track | Qveyra",
     description: trackPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Qevyra Track" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Qveyra Track" }],
   },
 };
 
@@ -39,7 +39,7 @@ export default function TrackProductPage() {
           external: isExternalDemo,
         }}
         secondaryCta={{
-          label: "Open Qevyra Track ↗",
+          label: "Open Qveyra Track ↗",
           href: trackitAppHref,
           external: true,
         }}

@@ -15,6 +15,7 @@ import {
 import type { ShopHoursItem, ShopRecord, UpdateShopInput } from "../../lib/admin-types";
 import { useAuth } from "../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../lib/error-helpers";
+import { extractCoordsFromMapUrl, googleMapsEmbedSrc, websiteHref } from "../../lib/shop-helpers";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { ConfirmDialog } from "../ui/dialog";
@@ -26,6 +27,7 @@ import { Textarea } from "../ui/textarea";
 import { useToast } from "../ui/toast";
 import { BrandColorPicker } from "./brand-color-picker";
 import { CatalogEditor } from "./catalog-editor";
+import { ImageUploadField } from "./image-upload-field";
 import { QrGenerator } from "./qr-generator";
 import { TemplateSectionsEditor } from "./template-sections-editor";
 import { TrackingManager } from "./tracking-manager";
@@ -46,10 +48,10 @@ function normalizeHours(hours?: ShopHoursItem[]): ShopHoursItem[] {
 }
 
 function i18nPair(en: string, ne: string): Record<string, string> | undefined {
-  const obj: Record<string, string> = {};
-  if (en.trim()) obj.en = en.trim();
-  if (ne.trim()) obj.ne = ne.trim();
-  return Object.keys(obj).length > 0 ? obj : undefined;
+  const enTrim = en.trim();
+  const neTrim = ne.trim();
+  if (!enTrim && !neTrim) return undefined;
+  return { en: enTrim, ne: neTrim };
 }
 
 export function ShopProfileEditor({
@@ -129,8 +131,6 @@ export function ShopProfileEditor({
   const [addrEn, setAddrEn] = useState(shop.location?.address?.en ?? "");
   const [addrNe, setAddrNe] = useState(shop.location?.address?.ne ?? "");
   const [mapUrl, setMapUrl] = useState(shop.location?.mapUrl ?? "");
-  const [lat, setLat] = useState(shop.location?.lat !== undefined ? String(shop.location.lat) : "");
-  const [lng, setLng] = useState(shop.location?.lng !== undefined ? String(shop.location.lng) : "");
 
   // Hours
   const [hours, setHours] = useState<ShopHoursItem[]>(() => normalizeHours(shop.openingHours));
@@ -223,6 +223,7 @@ export function ShopProfileEditor({
   const handleSaveContact = (e: FormEvent) => {
     e.preventDefault();
     const address = i18nPair(addrEn, addrNe);
+    const extractedCoords = mapUrl.trim() ? extractCoordsFromMapUrl(mapUrl.trim()) : null;
     saveMutation.mutate({
       contact: {
         ...(phone.trim() ? { phone: phone.trim() } : {}),
@@ -232,8 +233,7 @@ export function ShopProfileEditor({
       location: {
         ...(address ? { address } : {}),
         ...(mapUrl.trim() ? { mapUrl: mapUrl.trim() } : {}),
-        ...(lat.trim() ? { lat: Number(lat) } : {}),
-        ...(lng.trim() ? { lng: Number(lng) } : {}),
+        ...(extractedCoords ? { lat: extractedCoords.lat, lng: extractedCoords.lng } : {}),
       },
     });
   };
@@ -273,7 +273,7 @@ export function ShopProfileEditor({
           rel="noopener noreferrer"
           className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
         >
-          Open Qevyra Menu ↗
+          Open Qveyra Menu ↗
         </a>
         <a
           href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com"}
@@ -281,7 +281,7 @@ export function ShopProfileEditor({
           rel="noopener noreferrer"
           className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
         >
-          Open Qevyra Track ↗
+          Open Qveyra Track ↗
         </a>
       </div>
       <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
@@ -479,11 +479,17 @@ export function ShopProfileEditor({
         <Card>
           <form onSubmit={handleSaveContact} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input
+                label="Phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                error={fieldErrors["contact.phone"]}
+              />
               <Input
                 label="WhatsApp"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
+                error={fieldErrors["contact.whatsapp"]}
               />
               <Input
                 label="Email"
@@ -498,35 +504,45 @@ export function ShopProfileEditor({
                 label="Address (English)"
                 value={addrEn}
                 onChange={(e) => setAddrEn(e.target.value)}
+                error={fieldErrors["location.address.en"] ?? fieldErrors["location.address"]}
               />
               <Input
                 label="Address (Nepali)"
                 value={addrNe}
                 onChange={(e) => setAddrNe(e.target.value)}
+                error={fieldErrors["location.address.ne"]}
               />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-3">
               <Input
-                label="Map URL"
+                label="Google Maps URL"
                 type="url"
                 value={mapUrl}
                 onChange={(e) => setMapUrl(e.target.value)}
                 error={fieldErrors["location.mapUrl"]}
+                placeholder="https://www.google.com/maps/place/..."
+                hint="Paste a Google Maps link — coordinates and map preview are pulled automatically."
               />
-              <Input
-                label="Latitude"
-                type="number"
-                step="any"
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-              />
-              <Input
-                label="Longitude"
-                type="number"
-                step="any"
-                value={lng}
-                onChange={(e) => setLng(e.target.value)}
-              />
+              {(() => {
+                const previewLocation = {
+                  mapUrl: mapUrl.trim() || undefined,
+                  ...(mapUrl.trim() === (shop.location?.mapUrl ?? "")
+                    ? { lat: shop.location?.lat, lng: shop.location?.lng }
+                    : {}),
+                };
+                const rawSrc = googleMapsEmbedSrc(previewLocation);
+                const src = rawSrc ? websiteHref(rawSrc) : null;
+                return src ? (
+                  <div className="aspect-[16/10] w-full max-w-md overflow-hidden rounded-xl border border-border bg-muted">
+                    <iframe
+                      title="Google Maps preview"
+                      loading="lazy"
+                      className="h-full w-full border-0"
+                      src={src}
+                    />
+                  </div>
+                ) : null;
+              })()}
             </div>
             <BrandColorPicker
               value={themeColor}
@@ -648,38 +664,22 @@ export function ShopProfileEditor({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Input
-                  label="Logo URL"
-                  type="url"
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                  error={fieldErrors.logoUrl}
-                />
-                {logoUrl ? (
-                  <div className="h-20 w-20 overflow-hidden rounded-lg border border-border bg-muted">
-                    <img src={logoUrl} alt="Logo preview" className="h-full w-full object-cover" />
-                  </div>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <Input
-                  label="Hero image URL"
-                  type="url"
-                  value={heroImageUrl}
-                  onChange={(e) => setHeroImageUrl(e.target.value)}
-                  error={fieldErrors.heroImageUrl}
-                />
-                {heroImageUrl ? (
-                  <div className="aspect-[12/7] w-full max-w-xs overflow-hidden rounded-lg border border-border bg-muted">
-                    <img
-                      src={heroImageUrl}
-                      alt="Hero preview"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : null}
-              </div>
+              <ImageUploadField
+                label="Logo URL"
+                value={logoUrl}
+                onChange={setLogoUrl}
+                error={fieldErrors.logoUrl}
+                previewAlt="Logo preview"
+                previewClassName="h-20 w-20"
+              />
+              <ImageUploadField
+                label="Hero image URL"
+                value={heroImageUrl}
+                onChange={setHeroImageUrl}
+                error={fieldErrors.heroImageUrl}
+                previewAlt="Hero preview"
+                previewClassName="aspect-[12/7] w-full max-w-xs"
+              />
             </div>
 
             <BrandColorPicker

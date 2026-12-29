@@ -20,6 +20,11 @@ export function Select({ label, error, options, id, className = "", ...props }: 
       {label ? (
         <label htmlFor={selectId} className="block text-sm font-medium text-foreground">
           {label}
+          {props.required ? (
+            <span className="ml-0.5 text-destructive" aria-hidden="true">
+              *
+            </span>
+          ) : null}
         </label>
       ) : null}
       <select

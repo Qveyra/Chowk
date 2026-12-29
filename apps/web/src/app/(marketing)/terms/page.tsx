@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   title: "Terms of Service",
   description: termsPage.lead,
   openGraph: {
-    title: "Terms of Service | Qevyra",
+    title: "Terms of Service | Qveyra",
     description: termsPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Qevyra Terms" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Qveyra Terms" }],
   },
 };
 

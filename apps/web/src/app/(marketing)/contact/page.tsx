@@ -16,9 +16,9 @@ export const metadata: Metadata = {
   title: "Contact",
   description: contactPage.subline,
   openGraph: {
-    title: "Contact | Qevyra",
+    title: "Contact | Qveyra",
     description: contactPage.subline,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Contact Qevyra" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Contact Qveyra" }],
   },
 };
 

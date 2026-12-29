@@ -11,12 +11,12 @@ import { SITE } from "../../../content/site";
 const { webPage } = SITE;
 
 export const metadata: Metadata = {
-  title: "Qevyra Web",
+  title: "Qveyra Web",
   description: webPage.lead,
   openGraph: {
-    title: "Qevyra Web | Qevyra",
+    title: "Qveyra Web | Qveyra",
     description: webPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Qevyra Web" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Qveyra Web" }],
   },
 };
 

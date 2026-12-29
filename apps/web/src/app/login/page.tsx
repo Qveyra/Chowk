@@ -66,7 +66,7 @@ export default function LoginPage() {
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <h1 className="font-heading text-2xl font-semibold text-foreground">
-                Sign in to Qevyra
+                Sign in to Qveyra
               </h1>
               <p className="text-sm text-muted-foreground">
                 Use your email or phone number and password.

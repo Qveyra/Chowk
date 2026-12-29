@@ -14,7 +14,7 @@
     "Segoe UI",
     sans-serif;
 
-  /* Qevyra marketing design tokens (light) */
+  /* Qveyra marketing design tokens (light) */
   --background: #ffffff;
   --foreground: #12123a;
   --card: #ffffff;
@@ -48,7 +48,7 @@
 .dark {
   color-scheme: dark;
 
-  /* Qevyra marketing design tokens (dark) */
+  /* Qveyra marketing design tokens (dark) */
   --background: #0b0b1f;
   --foreground: #f5f3ff;
   --card: #14143a;

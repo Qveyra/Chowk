@@ -9,7 +9,7 @@
 
 1. **Status & next step first**: A customer opening a tracking link wants an immediate answer: _Where is my item/vehicle right now, what happens next, and how do I call or message the shop?_
 2. **Calm, readable timeline**: Show friendly EN/NE status labels (not raw enums like `OPEN`), clearly highlight the **current step** and **next step**, and show price/bill notes only when `COMPLETED`.
-3. **Brand consistency**: Uses Qevyra light/dark fixed tokens, `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), pill buttons/chips/badges, `16px` cards, `10px` inputs, flat `1px` borders, **no gradient bars/heroes**, and `prefers-reduced-motion`.
+3. **Brand consistency**: Uses Qveyra light/dark fixed tokens, `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), pill buttons/chips/badges, `16px` cards, `10px` inputs, flat `1px` borders, **no gradient bars/heroes**, and `prefers-reduced-motion`.
 4. **One color per org**: Same OKLCH derivation (`theme.ts`) and `>= 3:1` background / `>= 4.5:1` text contrast checks as `GENERAL`.
 
 ---
@@ -32,7 +32,7 @@ Reuses the fixed + org-derived token table in [general-store/DESIGN.md](../gener
 1. **Compact Hero + Inline Track Card**: Open/closed status badge (`Asia/Kathmandu`), shop name (`h1`), 1-line tagline, address, and a prominent **"Track your service"** card with inline lookup input (or direct link to `/[slug]/track`) right above the fold.
 2. **Popular Services**: Optional compact 2-col mobile / 4-col desktop grid (with neutral `Wrench` icon fallback).
 3. **Our Story / About**: Compact 2-col block if set.
-4. **Footer**: Compact contacts, hours (today highlighted), and `Powered by Qevyra`.
+4. **Footer**: Compact contacts, hours (today highlighted), and `Powered by Qveyra`.
 
 ### 3.2 Track Page (`/[slug]/track`)
 

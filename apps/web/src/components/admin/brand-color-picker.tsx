@@ -43,7 +43,7 @@ export function BrandColorPicker({
         <div>
           <p className="font-heading text-base font-semibold text-foreground">Brand color</p>
           <p className="text-xs text-muted-foreground">
-            Sets the primary color on your public shop pages. Leave blank for Qevyra violet default.
+            Sets the primary color on your public shop pages. Leave blank for Qveyra violet default.
           </p>
         </div>
         {value ? (

@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: privacyPage.lead,
   openGraph: {
-    title: "Privacy Policy | Qevyra",
+    title: "Privacy Policy | Qveyra",
     description: privacyPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "Qevyra Privacy" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "Qveyra Privacy" }],
   },
 };
 

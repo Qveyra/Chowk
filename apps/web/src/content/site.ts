@@ -23,9 +23,9 @@ export interface ProductContent {
 
 export const SITE = {
   brand: {
-    name: "Qevyra",
+    name: "Qveyra",
     tagline: "Digitalization, made simple. Made in Nepal.",
-    copyright: "© 2026 Qevyra",
+    copyright: "© 2026 Qveyra",
   },
   nav: {
     links: [
@@ -94,9 +94,9 @@ export const SITE = {
       slug: "web",
       chip: "Web",
       tone: "received",
-      title: "Qevyra Web",
+      title: "Qveyra Web",
       summary: "A clear website that makes your business look as good as it is.",
-      eyebrow: "Qevyra Web",
+      eyebrow: "Qveyra Web",
       headline: "A fast, clear website built for your business.",
       problemTitle: "Customers search for you and find an old Facebook page.",
       problemBody:
@@ -118,7 +118,7 @@ export const SITE = {
           body: "Add Track, Book or Menu whenever your shop is ready.",
         },
       ],
-      screenshotLabel: "[PLACEHOLDER: Qevyra Web screenshot (1200×750 WebP)]",
+      screenshotLabel: "[PLACEHOLDER: Qveyra Web screenshot (1200×750 WebP)]",
       faq: [
         {
           question: "Do I need to write all the text myself?",
@@ -134,9 +134,9 @@ export const SITE = {
       slug: "track",
       chip: "Track",
       tone: "progress",
-      title: "Qevyra Track",
+      title: "Qveyra Track",
       summary: "Customers follow their order by link or QR. No more status calls.",
-      eyebrow: "Qevyra Track",
+      eyebrow: "Qveyra Track",
       headline: "Every repair and order, visible on the customer's phone.",
       problemTitle: "Your team stops work to answer status calls.",
       problemBody:
@@ -158,7 +158,7 @@ export const SITE = {
           body: "Show the final total only when the job is marked ready or completed.",
         },
       ],
-      screenshotLabel: "[PLACEHOLDER: Qevyra Track screenshot (1200×750 WebP)]",
+      screenshotLabel: "[PLACEHOLDER: Qveyra Track screenshot (1200×750 WebP)]",
       faq: [
         {
           question: "Do customers need to install an app?",
@@ -174,9 +174,9 @@ export const SITE = {
       slug: "book",
       chip: "Book",
       tone: "ready",
-      title: "Qevyra Book",
+      title: "Qveyra Book",
       summary: "Tables and rooms booked in one place, for restaurants and hotels.",
-      eyebrow: "Qevyra Book",
+      eyebrow: "Qveyra Book",
       headline: "Simple bookings without messy notebooks.",
       problemTitle: "Bookings arrive across calls, WhatsApp and paper.",
       problemBody:
@@ -198,7 +198,7 @@ export const SITE = {
           body: "Every inquiry lands in one place instead of getting lost in chat.",
         },
       ],
-      screenshotLabel: "[PLACEHOLDER: Qevyra Book screenshot (1200×750 WebP)]",
+      screenshotLabel: "[PLACEHOLDER: Qveyra Book screenshot (1200×750 WebP)]",
       faq: [
         {
           question: "Is this for restaurants, hotels, or both?",
@@ -214,9 +214,9 @@ export const SITE = {
       slug: "menu",
       chip: "Menu",
       tone: "completed",
-      title: "Qevyra Menu",
+      title: "Qveyra Menu",
       summary: "Guests scan, browse and order at the table. Dine-in only.",
-      eyebrow: "Qevyra Menu",
+      eyebrow: "Qveyra Menu",
       headline: "QR menu ordering for dine-in tables.",
       problemTitle: "Waiters run back and forth just to take simple orders.",
       problemBody:
@@ -238,10 +238,10 @@ export const SITE = {
           body: "Built for tables at your restaurant or cafe—simple and fast.",
         },
       ],
-      screenshotLabel: "[PLACEHOLDER: Qevyra Menu screenshot (1200×750 WebP)]",
+      screenshotLabel: "[PLACEHOLDER: Qveyra Menu screenshot (1200×750 WebP)]",
       faq: [
         {
-          question: "Does Qevyra Menu handle delivery?",
+          question: "Does Qveyra Menu handle delivery?",
           answer: "No. It is designed specifically for dine-in table browsing and ordering.",
         },
         {
@@ -309,14 +309,14 @@ export const SITE = {
     buttonLabel: "Book a free demo",
   },
   about: {
-    eyebrow: "About Qevyra",
+    eyebrow: "About Qveyra",
     headline: "Digitalization, made simple.",
     intro:
-      "Qevyra builds clean websites and everyday tools—Track, Book and Menu—for shops, workshops, restaurants and hotels.",
+      "Qveyra builds clean websites and everyday tools—Track, Book and Menu—for shops, workshops, restaurants and hotels.",
     primaryCta: "Book a free demo",
     storyTitle: "Our story",
     storyBody:
-      "[PLACEHOLDER: Add a short paragraph about your team, why you started Qevyra in Nepal, and how you work with local business owners.]",
+      "[PLACEHOLDER: Add a short paragraph about your team, why you started Qveyra in Nepal, and how you work with local business owners.]",
     valuesEyebrow: "Our values",
     valuesHeadline: "How we work with you",
     values: [
@@ -338,7 +338,7 @@ export const SITE = {
       },
     ],
     teamEyebrow: "Team",
-    teamHeadline: "People behind Qevyra",
+    teamHeadline: "People behind Qveyra",
     team: [
       { name: "[NAME]", role: "[ROLE]" },
       { name: "[NAME]", role: "[ROLE]" },
@@ -367,11 +367,11 @@ export const SITE = {
   privacyPage: {
     eyebrow: "Legal",
     headline: "Privacy Policy",
-    lead: "[PLACEHOLDER: Summary of how Qevyra handles contact details and customer service data.]",
+    lead: "[PLACEHOLDER: Summary of how Qveyra handles contact details and customer service data.]",
     sections: [
       {
         title: "Information we collect",
-        body: "[PLACEHOLDER: Describe what details are collected when a business or customer uses Qevyra.]",
+        body: "[PLACEHOLDER: Describe what details are collected when a business or customer uses Qveyra.]",
       },
       {
         title: "How we use information",
@@ -379,17 +379,17 @@ export const SITE = {
       },
       {
         title: "Contact",
-        body: "[PLACEHOLDER: Explain how to reach Qevyra for privacy questions or data removal requests.]",
+        body: "[PLACEHOLDER: Explain how to reach Qveyra for privacy questions or data removal requests.]",
       },
     ],
   },
   termsPage: {
     eyebrow: "Legal",
     headline: "Terms of Service",
-    lead: "[PLACEHOLDER: Plain-language terms for using Qevyra websites and tools.]",
+    lead: "[PLACEHOLDER: Plain-language terms for using Qveyra websites and tools.]",
     sections: [
       {
-        title: "Using Qevyra",
+        title: "Using Qveyra",
         body: "[PLACEHOLDER: Outline service scope, business account responsibilities and acceptable use.]",
       },
       {
@@ -403,7 +403,7 @@ export const SITE = {
     ],
   },
   webPage: {
-    eyebrow: "Qevyra Web",
+    eyebrow: "Qveyra Web",
     headline: "A website that makes your business look as good as it is.",
     lead: "We build a fast, mobile-friendly site with your services, hours, map link and direct WhatsApp button.",
     primaryCta: "Book a free demo",
@@ -480,12 +480,12 @@ export const SITE = {
       {
         question: "Can I add tracking or menus later?",
         answer:
-          "Yes. Your website is built to connect with Qevyra Track, Book or Menu whenever you are ready.",
+          "Yes. Your website is built to connect with Qveyra Track, Book or Menu whenever you are ready.",
       },
     ],
   },
   trackPage: {
-    eyebrow: "Qevyra Track",
+    eyebrow: "Qveyra Track",
     headline: "No more “is it ready?” calls.",
     lead: "Customers follow their repair or order from their phone using a link or QR code. Your team works without interruptions.",
     primaryCta: "Book a free demo",
@@ -616,7 +616,7 @@ export const SITE = {
     },
   },
   bookPage: {
-    eyebrow: "Qevyra Book",
+    eyebrow: "Qveyra Book",
     badge: "Coming soon",
     headline: "Every booking, in one place.",
     lead: "Simple table and room requests for restaurants, hotels and resorts—without messy notebooks or lost chats.",
@@ -676,14 +676,14 @@ export const SITE = {
         answer: "No. Confirm bookings directly with your guest the way you already do.",
       },
       {
-        question: "When will Qevyra Book be ready?",
+        question: "When will Qveyra Book be ready?",
         answer:
           "It is coming soon. Join the waitlist on our contact page and we will notify you first.",
       },
     ],
   },
   menuPage: {
-    eyebrow: "Qevyra Menu",
+    eyebrow: "Qveyra Menu",
     badge: "Coming soon",
     headline: "Scan, order, enjoy.",
     lead: "QR dine-in menus and table ordering built for restaurants, cafes and resorts.",
@@ -745,7 +745,7 @@ export const SITE = {
         answer: "Yes. Hide or mark dishes unavailable in seconds so guests only see what is ready.",
       },
       {
-        question: "When will Qevyra Menu be ready?",
+        question: "When will Qveyra Menu be ready?",
         answer: "It is coming soon. Join the waitlist on our contact page for early access.",
       },
     ],

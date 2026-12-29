@@ -2,7 +2,7 @@
 
 > Scoped strictly to `data-template="GENERAL"` (demo: `/ram-kirana`, `/ram-kirana/catalog`) and the General Store sections of the Template Console.
 > Do **not** alter `MENU_QR` or `TRACKING` templates; create General Store variants where components are shared.
-> Note: Tokens, typography, radii, and motion rules below align with Qevyra's brand system in `apps/web/src/app/globals.css`, `apps/web/src/app/layout.tsx`, and `apps/web/src/components/ui/`. (`docs/BRAND.md` was not present on disk.)
+> Note: Tokens, typography, radii, and motion rules below align with Qveyra's brand system in `apps/web/src/app/globals.css`, `apps/web/src/app/layout.tsx`, and `apps/web/src/components/ui/`. (`docs/BRAND.md` was not present on disk.)
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## 2. Design Tokens
 
-All base tokens match Qevyra's light/dark palette in `apps/web/src/app/globals.css`. Org-derived tokens override `--primary`, `--primary-hover`, `--primary-foreground`, `--primary-text`, `--accent-surface`, and `--ring` via `[data-org-theme="custom"]`.
+All base tokens match Qveyra's light/dark palette in `apps/web/src/app/globals.css`. Org-derived tokens override `--primary`, `--primary-hover`, `--primary-foreground`, `--primary-text`, `--accent-surface`, and `--ring` via `[data-org-theme="custom"]`.
 
 ### 2.1 Fixed Brand Tokens (Light & Dark)
 
@@ -151,8 +151,8 @@ Base primitives live in `apps/web/src/components/ui/`. General Store uses scoped
 
 ### 4.1 Header & Mobile Sticky Bottom Bar
 
-- **Header**: Compact single row: logo + shop name (both link home to `/[slug]?lang=...`), **one** language button (`EN` / `ने`), **one** theme button. When `logoUrl` is unset, show a circular first-letter mark (Latin or Devanagari grapheme via `Intl.Segmenter`) on `bg-primary text-primary-foreground`, and use it as the `GENERAL` shop favicon via `generateMetadata` (uploaded `logoUrl` always wins; Qevyra's logo is untouched). On **desktop (`md+`)**, header also includes **Call** and **Directions** pill buttons with Lucide icons.
-- **Mobile Sticky Bottom Bar** (`< md`, fixed bottom with `env(safe-area-inset-bottom)`): 3 equal-width `44px+` buttons — **Call** (Lucide `Phone`), **WhatsApp** (Simple Icons SVG, if set), **Directions** (Lucide `MapPin`, if set). Apply `pb-20 md:pb-0` on the outer page wrapper below `ShopFooter` so the sticky bar **never** covers the footer or "Powered by Qevyra".
+- **Header**: Compact single row: logo + shop name (both link home to `/[slug]?lang=...`), **one** language button (`EN` / `ने`), **one** theme button. When `logoUrl` is unset, show a circular first-letter mark (Latin or Devanagari grapheme via `Intl.Segmenter`) on `bg-primary text-primary-foreground`, and use it as the `GENERAL` shop favicon via `generateMetadata` (uploaded `logoUrl` always wins; Qveyra's logo is untouched). On **desktop (`md+`)**, header also includes **Call** and **Directions** pill buttons with Lucide icons.
+- **Mobile Sticky Bottom Bar** (`< md`, fixed bottom with `env(safe-area-inset-bottom)`): 3 equal-width `44px+` buttons — **Call** (Lucide `Phone`), **WhatsApp** (Simple Icons SVG, if set), **Directions** (Lucide `MapPin`, if set). Apply `pb-20 md:pb-0` on the outer page wrapper below `ShopFooter` so the sticky bar **never** covers the footer or "Powered by Qveyra".
 - **Footer & Contact Icons (`GENERAL`)**: Use Lucide icons for Phone, Email (`Mail`), Directions (`MapPin`), and Website (`Globe`); use Simple Icons SVGs for Facebook, Instagram, TikTok, WhatsApp, and Google Review.
 - **Loaders**: Route-level `loading.tsx` cannot know `shop.templateType` before fetching, so `app/[slug]/loading.tsx` and `app/[slug]/catalog/loading.tsx` render a neutral skeleton (protecting `MENU_QR` and `TRACKING`). `GeneralStoreHomeSkeleton` and `GeneralStoreCatalogSkeleton` match the `GENERAL` layouts and respect `prefers-reduced-motion` (static `bg-muted` blocks).
 
@@ -167,7 +167,7 @@ Base primitives live in `apps/web/src/components/ui/`. General Store uses scoped
 3. **Featured items** (2-col mobile / 4-col desktop grid + "View items" pill button)
 4. **What we do** (2 columns on desktop, stacked on mobile)
 5. **Our story** (2 columns on desktop, stacked on mobile)
-6. **Visit us / Footer** (map, contacts, opening hours with **today highlighted** using `--accent-surface` / `--primary-text`, socials, `Powered by Qevyra`)
+6. **Visit us / Footer** (map, contacts, opening hours with **today highlighted** using `--accent-surface` / `--primary-text`, socials, `Powered by Qveyra`)
 
 ### 4.4 What We Do
 

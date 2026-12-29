@@ -28,7 +28,7 @@ Ordered by user impact (hardest/foundational schema, org-color derivation, seed,
 - [x] **3. Verify & harden org-color derivation (`theme.ts`) + `GENERAL` tokens**
   - Ensure `apps/web/src/lib/theme.ts` derives `primary`, `primaryHover`, `primaryForeground`, `primaryText`, `accentSurface`, and `ring` for both light and dark modes with WCAG AA (`>= 4.5:1`) contrast—including `primaryText` against both `--background`/`--card` and `--accent-surface`.
   - Add unit tests in `apps/web/src/lib/theme.test.ts` covering Violet (`#6D28D9`), Pale Yellow (`#FEF08A`), Dark Green (`#14532D`), and Red (`#DC2626`).
-  - Confirm `GENERAL` uses `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), Qevyra light/dark fixed tokens, section padding (`24px` mobile / `32px` desktop), `16px` mobile side padding, and `prefers-reduced-motion` rules without affecting `MENU_QR` or `TRACKING`.
+  - Confirm `GENERAL` uses `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), Qveyra light/dark fixed tokens, section padding (`24px` mobile / `32px` desktop), `16px` mobile side padding, and `prefers-reduced-motion` rules without affecting `MENU_QR` or `TRACKING`.
 
 - [x] **4. Install missing shadcn/ui utilities & add General Store component variants**
   - Add `clsx`, `tailwind-merge`, `class-variance-authority`, and needed Radix primitives (`@radix-ui/react-toggle-group`, `@radix-ui/react-separator`, etc.) via shadcn CLI / `pnpm`.
@@ -62,7 +62,7 @@ Ordered by user impact (hardest/foundational schema, org-color derivation, seed,
 
 - [ ] **10. Compact Ads & General Store Footer**
   - Replace random ad images in the demo data with neutral tiles and update `AdSlot` for `GENERAL` to render compact horizontal rows under **"Nearby businesses (Ad)"**, visually distinct from product cards.
-  - Update `ShopFooter` for `GENERAL`: map, contacts, opening hours with **today highlighted** (`--accent-surface` / `--primary-text`), socials, and **"Powered by Qevyra"**.
+  - Update `ShopFooter` for `GENERAL`: map, contacts, opening hours with **today highlighted** (`--accent-surface` / `--primary-text`), socials, and **"Powered by Qveyra"**.
 
 ---
 

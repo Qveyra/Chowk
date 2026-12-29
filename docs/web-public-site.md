@@ -4,7 +4,7 @@
 
 | Route                                                                          | Access / condition                    | Purpose                                                       |
 | ------------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------------------- |
-| `/`, `/web`, `/track`, `/book`, `/menu`, `/how-it-works`, `/about`, `/contact` | Public static marketing pages         | Qevyra company website (`apps/web/src/app/(marketing)/`)      |
+| `/`, `/web`, `/track`, `/book`, `/menu`, `/how-it-works`, `/about`, `/contact` | Public static marketing pages         | Qveyra company website (`apps/web/src/app/(marketing)/`)      |
 | `/sitemap.xml`, `/robots.txt`                                                  | Public static metadata routes         | Search engine sitemap and crawler rules                       |
 | `/[slug]`                                                                      | Active, non-deleted shop              | Config-driven shop home page (`ShopHome`)                     |
 | `/[slug]/catalog`                                                              | Active, non-deleted shop              | Category-anchored items/menu/services (`CatalogView`)         |

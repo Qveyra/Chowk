@@ -9,7 +9,7 @@
 
 1. **Menu & prices first**: A diner at a table wants to find dishes and prices in seconds. Put the menu CTA, table badge (`Table 4`), and popular dishes at the top—not long brand prose.
 2. **Dine-in clarity**: Clearly state _"View-only menu · Call waiter or front desk to order/book"_; never imply online cart or delivery.
-3. **Brand consistency**: Uses Qevyra light/dark fixed tokens, `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), pill buttons/chips/badges, `16px` cards, `10px` inputs, flat `1px` borders, and `prefers-reduced-motion`.
+3. **Brand consistency**: Uses Qveyra light/dark fixed tokens, `Plus Jakarta Sans` (600 headings), `Inter` (body), `Noto Sans Devanagari` (Nepali), pill buttons/chips/badges, `16px` cards, `10px` inputs, flat `1px` borders, and `prefers-reduced-motion`.
 4. **One color per org**: Same OKLCH derivation (`theme.ts`) and `>= 3:1` background / `>= 4.5:1` text contrast checks as `GENERAL`, including org-tinted `"Open now"` badge.
 
 ---
@@ -33,7 +33,7 @@ Reuses the exact fixed + org-derived token table in [general-store/DESIGN.md](..
 2. **Category Shortcuts**: Pill chips linking to `/[slug]/catalog#cat-...`.
 3. **Popular Dishes**: 2-col mobile / 4-col desktop grid + "View full menu" pill button.
 4. **Our Story / About (optional compact block)**: Collapsed if empty.
-5. **Footer**: Opening hours (today highlighted) + compact contact/address/socials + `Powered by Qevyra`.
+5. **Footer**: Opening hours (today highlighted) + compact contact/address/socials + `Powered by Qveyra`.
 
 ### 3.2 Menu Catalog (`/[slug]/catalog?table=N`)
 

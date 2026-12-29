@@ -14,9 +14,9 @@ export const metadata: Metadata = {
   title: "How it works",
   description: howItWorksPage.lead,
   openGraph: {
-    title: "How it works | Qevyra",
+    title: "How it works | Qveyra",
     description: howItWorksPage.lead,
-    images: [{ url: "/og-placeholder.webp", width: 1200, height: 630, alt: "How Qevyra works" }],
+    images: [{ url: "/og-qveyra.webp", width: 1200, height: 630, alt: "How Qveyra works" }],
   },
 };
 

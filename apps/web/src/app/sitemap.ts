@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://qevyra.example";
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://qveyra.example";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [

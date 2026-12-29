@@ -41,7 +41,7 @@ function normalizeMethodKey(methodKey: string): string {
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const basePath = `/${API_PREFIX}/${API_VERSION}`;
   const documentConfig = new DocumentBuilder()
-    .setTitle("Chowk API")
+    .setTitle("Qveyra API")
     .setDescription("Multi-tenant shop site builder API")
     .setVersion(readApiVersion())
     .addServer(basePath, "API v1")
@@ -101,7 +101,7 @@ export function setupSwagger(app: NestExpressApplication, config: AppConfig): vo
 
   SwaggerModule.setup(docsPath, app, document, {
     jsonDocumentUrl: jsonPath,
-    customSiteTitle: `Chowk API ${readApiVersion()}`,
+    customSiteTitle: `Qveyra API ${readApiVersion()}`,
     swaggerOptions: {
       persistAuthorization: true,
     },

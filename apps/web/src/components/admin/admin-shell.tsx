@@ -101,7 +101,17 @@ export function AdminShell({
     <div className="flex min-h-dvh flex-col bg-background text-foreground md:flex-row">
       <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:flex md:flex-col">
         <div className="border-b border-border px-5 py-4">
-          <p className="font-heading text-lg font-semibold tracking-tight">Qevyra</p>
+          <div className="flex items-center gap-2">
+            <img
+              src="/brand/qveyra-mark.png"
+              alt=""
+              width={24}
+              height={24}
+              aria-hidden="true"
+              className="h-6 w-6 shrink-0 object-contain"
+            />
+            <p className="font-heading text-lg font-semibold tracking-tight">Qveyra</p>
+          </div>
           <p className="text-xs font-medium text-muted-foreground">{title}</p>
         </div>
         {navList}
@@ -117,7 +127,17 @@ export function AdminShell({
           <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col bg-card">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <div>
-                <p className="font-heading text-base font-semibold">Qevyra</p>
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/brand/qveyra-mark.png"
+                    alt=""
+                    width={22}
+                    height={22}
+                    aria-hidden="true"
+                    className="h-[22px] w-[22px] shrink-0 object-contain"
+                  />
+                  <p className="font-heading text-base font-semibold">Qveyra</p>
+                </div>
                 <p className="text-xs text-muted-foreground">{title}</p>
               </div>
               <Button variant="ghost" onClick={() => setDrawerOpen(false)} aria-label="Close menu">

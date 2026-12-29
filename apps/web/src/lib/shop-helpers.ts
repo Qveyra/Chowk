@@ -129,6 +129,16 @@ export function extractCoordsFromMapUrl(url: string): { lat: number; lng: number
   return null;
 }
 
+function isGoogleMapsHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "google.com" ||
+    host.endsWith(".google.com") ||
+    host === "google.com.np" ||
+    host.endsWith(".google.com.np")
+  );
+}
+
 export function googleMapsEmbedSrc(location?: PublicShopLocation | null): string | null {
   if (!location) return null;
   const mapUrl = location.mapUrl?.trim();
@@ -137,10 +147,11 @@ export function googleMapsEmbedSrc(location?: PublicShopLocation | null): string
     try {
       const parsed = new URL(mapUrl);
       if (
-        (parsed.hostname.endsWith("google.com") || parsed.hostname.endsWith("google.com.np")) &&
+        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        isGoogleMapsHost(parsed.hostname) &&
         parsed.searchParams.get("output") === "embed"
       ) {
-        return mapUrl;
+        return `https://${parsed.hostname}${parsed.pathname}${parsed.search}`;
       }
 
       const coords = extractCoordsFromMapUrl(mapUrl);

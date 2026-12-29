@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 import { ApiClientError } from "@/lib/api-client";
+import { websiteHref } from "@/lib/shop-helpers";
 
 const ACCEPT_ATTR = ALLOWED_IMAGE_MIME_TYPES.join(",");
 const MAX_MB = Math.round(UPLOAD_LIMITS.MAX_IMAGE_BYTES / (1024 * 1024));
@@ -142,13 +143,16 @@ export function ImageUploadField({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">JPEG, PNG, WebP, or GIF up to {MAX_MB} MB.</p>
-      {value ? (
-        <div
-          className={`overflow-hidden rounded-lg border border-border bg-muted ${previewClassName}`}
-        >
-          <img src={value} alt={previewAlt} className="h-full w-full object-cover" />
-        </div>
-      ) : null}
+      {(() => {
+        const previewSrc = websiteHref(value);
+        return previewSrc ? (
+          <div
+            className={`overflow-hidden rounded-lg border border-border bg-muted ${previewClassName}`}
+          >
+            <img src={previewSrc} alt={previewAlt} className="h-full w-full object-cover" />
+          </div>
+        ) : null;
+      })()}
     </div>
   );
 }

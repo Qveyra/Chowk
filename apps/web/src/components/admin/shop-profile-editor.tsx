@@ -15,7 +15,7 @@ import {
 import type { ShopHoursItem, ShopRecord, UpdateShopInput } from "../../lib/admin-types";
 import { useAuth } from "../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../lib/error-helpers";
-import { extractCoordsFromMapUrl, googleMapsEmbedSrc } from "../../lib/shop-helpers";
+import { extractCoordsFromMapUrl, googleMapsEmbedSrc, websiteHref } from "../../lib/shop-helpers";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { ConfirmDialog } from "../ui/dialog";
@@ -530,7 +530,8 @@ export function ShopProfileEditor({
                     ? { lat: shop.location?.lat, lng: shop.location?.lng }
                     : {}),
                 };
-                const src = googleMapsEmbedSrc(previewLocation);
+                const rawSrc = googleMapsEmbedSrc(previewLocation);
+                const src = rawSrc ? websiteHref(rawSrc) : null;
                 return src ? (
                   <div className="aspect-[16/10] w-full max-w-md overflow-hidden rounded-xl border border-border bg-muted">
                     <iframe

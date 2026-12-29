@@ -1,4 +1,8 @@
-const SHORT_MAP_HOSTS = new Set(["maps.app.goo.gl", "goo.gl"]);
+const SHORT_MAP_HOSTS = new Map<string, string>([
+  ["maps.app.goo.gl", "maps.app.goo.gl"],
+  ["goo.gl", "goo.gl"],
+]);
+const SAFE_SHORT_PATH_REGEX = /^\/[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]*$/;
 
 export interface MapCoords {
   lat: number;
@@ -78,10 +82,17 @@ export async function resolveCoordsFromMapUrl(url: string): Promise<MapCoords | 
       return null;
     }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    if (!SHORT_MAP_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+    if (parsed.username || parsed.password) return null;
+    const allowedHost = SHORT_MAP_HOSTS.get(parsed.hostname.toLowerCase());
+    if (!allowedHost) return null;
+    const pathAndQuery = `${parsed.pathname}${parsed.search}`;
+    if (!SAFE_SHORT_PATH_REGEX.test(pathAndQuery)) return null;
+    // Construct a fresh HTTPS URL using only the allowlisted host constant
+    const safeTarget = new URL(pathAndQuery, `https://${allowedHost}`);
+    if (safeTarget.hostname !== allowedHost) return null;
 
     try {
-      const res = await fetch(current, {
+      const res = await fetch(safeTarget.toString(), {
         method: "GET",
         redirect: "manual",
         headers: {

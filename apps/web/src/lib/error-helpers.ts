@@ -26,7 +26,7 @@ export function friendlyErrorMessage(error: unknown, fallback = "Something went 
       case "USER_EMAIL_TAKEN":
         return "This admin email is already in use.";
       case "COMMON_VALIDATION_FAILED":
-        return error.details[0]?.message ?? "Please check the highlighted fields.";
+        return error.details[0]?.message ?? "Please check your input and try again.";
       default:
         return error.message || fallback;
     }

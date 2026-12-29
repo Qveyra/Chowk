@@ -79,7 +79,7 @@ export class ShopLocationInputDto {
   @ApiPropertyOptional({ type: Object }) @IsOptional() @IsObject() address?: Record<string, string>;
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   mapUrl?: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() lat?: number;
@@ -98,22 +98,22 @@ export class ShopHoursInputDto {
 export class ShopSocialInputDto {
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   facebook?: string;
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   instagram?: string;
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   tiktok?: string;
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   website?: string;
 }
@@ -127,7 +127,7 @@ export class WhatWeDoExampleInputDto {
   icon?: string;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   imageUrl?: string;
   @ApiProperty({ type: Object }) @IsObject() title!: Record<string, string>;
@@ -156,7 +156,7 @@ export class OurStorySectionInputDto {
   @ApiPropertyOptional({ type: Object }) @IsOptional() @IsObject() body?: Record<string, string>;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   imageUrl?: string;
   @ApiPropertyOptional({ type: Object }) @IsOptional() @IsObject() buttonLabel?: Record<
@@ -218,12 +218,12 @@ export class CreateShopDto {
   howTrackingWorksSection?: HowTrackingWorksSectionInputDto;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   logoUrl?: string;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   heroImageUrl?: string;
   @ApiPropertyOptional({ example: "#15803d", nullable: true, type: String })
@@ -270,7 +270,7 @@ export class CreateShopDto {
   social?: ShopSocialInputDto;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   googleReviewUrl?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() defaultLanguage?: string;
@@ -323,7 +323,7 @@ export class CatalogItemInputDto {
   price?: number;
   @ApiPropertyOptional({ maxLength: SHOP_LIMITS.URL })
   @IsOptional()
-  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
   @MaxLength(SHOP_LIMITS.URL)
   imageUrl?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() available?: boolean;

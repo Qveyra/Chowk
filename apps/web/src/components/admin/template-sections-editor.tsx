@@ -14,6 +14,7 @@ import { Card } from "../ui/card";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
+import { ImageUploadField } from "./image-upload-field";
 
 const ICON_OPTIONS = [
   "wrench",
@@ -58,7 +59,7 @@ function i18nVal(en: string, ne: string): Record<string, string> | undefined {
   const e = en.trim();
   const n = ne.trim();
   if (!e && !n) return undefined;
-  return { ...(e ? { en: e } : {}), ...(n ? { ne: n } : {}) };
+  return { en: e, ne: n };
 }
 
 export function TemplateSectionsEditor({
@@ -400,17 +401,16 @@ export function TemplateSectionsEditor({
                       ))}
                     </select>
                   </div>
-                  <Input
+                  <ImageUploadField
                     label="Image URL (optional)"
-                    type="url"
                     value={ex.imageUrl ?? ""}
-                    onChange={(e) =>
+                    onChange={(url) =>
                       setExamples((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, imageUrl: e.target.value } : item,
-                        ),
+                        prev.map((item, i) => (i === idx ? { ...item, imageUrl: url } : item)),
                       )
                     }
+                    previewAlt={`Example ${idx + 1} preview`}
+                    previewClassName="aspect-[4/3] w-32"
                   />
                 </div>
               </div>
@@ -451,12 +451,15 @@ export function TemplateSectionsEditor({
               value={storyBodyNe}
               onChange={(e) => setStoryBodyNe(e.target.value)}
             />
-            <Input
-              label="Story photo URL"
-              type="url"
-              value={storyImageUrl}
-              onChange={(e) => setStoryImageUrl(e.target.value)}
-            />
+            <div className="md:col-span-2">
+              <ImageUploadField
+                label="Story photo URL"
+                value={storyImageUrl}
+                onChange={setStoryImageUrl}
+                previewAlt="Story preview"
+                previewClassName="aspect-[16/10] w-full max-w-xs"
+              />
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input
                 label="Button label (English)"

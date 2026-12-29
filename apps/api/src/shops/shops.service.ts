@@ -4,6 +4,7 @@ import { AuditService } from "../audit/audit.service";
 import { assertShopAccess } from "../common/helpers/shop-access.helper";
 import { encryptSecret } from "../common/helpers/secret-crypto.helper";
 import { isValidHttpUrl, isValidPrice } from "./validators";
+import { resolveCoordsFromMapUrl } from "./map-url";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import {
@@ -123,37 +124,53 @@ export class ShopsService {
       throw new AppException("COMMON_VALIDATION_FAILED");
     for (const key of ["logoUrl", "heroImageUrl", "googleReviewUrl"]) {
       if (data[key] && !isValidHttpUrl(data[key]))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: key, message: `${key} must be a valid http(s) URL.` },
+        ]);
     }
     if (data.themeColor !== undefined) {
       if (data.themeColor === null || data.themeColor === "") {
         data.themeColor = undefined;
       } else if (!isValidHexColor(data.themeColor)) {
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "themeColor", message: "Brand color must be a valid #RRGGBB hex code." },
+        ]);
       } else {
         data.themeColor = normalizeHexColor(data.themeColor);
       }
     }
     if (data.location?.mapUrl && !isValidHttpUrl(data.location.mapUrl))
-      throw new AppException("COMMON_VALIDATION_FAILED");
+      throw new AppException("COMMON_VALIDATION_FAILED", [
+        { field: "location.mapUrl", message: "Google Maps URL must be a valid http(s) URL." },
+      ]);
     if (data.location?.address !== undefined)
       this.validateI18n(data.location.address, SHOP_LIMITS.TEXT);
     for (const key of ["facebook", "instagram", "tiktok", "website"]) {
       if (data.social?.[key] && !isValidHttpUrl(data.social[key]))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: `social.${key}`, message: `${key} URL must be a valid http(s) URL.` },
+        ]);
     }
     if (data.contact?.phone) {
       const phone = normalizePhone(data.contact.phone);
-      if (!phone) throw new AppException("COMMON_VALIDATION_FAILED");
+      if (!phone)
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "contact.phone", message: "Enter a valid phone number." },
+        ]);
       data.contact.phone = phone;
     }
     if (data.contact?.whatsapp) {
       const phone = normalizePhone(data.contact.whatsapp);
-      if (!phone) throw new AppException("COMMON_VALIDATION_FAILED");
+      if (!phone)
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "contact.whatsapp", message: "Enter a valid WhatsApp number." },
+        ]);
       data.contact.whatsapp = phone;
     }
     if (data.contact?.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact.email))
-      throw new AppException("COMMON_VALIDATION_FAILED");
+      throw new AppException("COMMON_VALIDATION_FAILED", [
+        { field: "contact.email", message: "Enter a valid email address." },
+      ]);
     if (data.whatWeDoSection !== undefined) {
       this.validateWhatWeDoSection(data.whatWeDoSection);
     }
@@ -352,7 +369,23 @@ export class ShopsService {
           check.reason === "RESERVED" ? "SHOP_SLUG_RESERVED" : "COMMON_VALIDATION_FAILED",
         );
     }
-    Object.assign(s, this.prepareTrackitInput(data));
+    const prepared = this.prepareTrackitInput(data);
+    if (
+      prepared.location?.mapUrl &&
+      (typeof prepared.location.lat !== "number" || typeof prepared.location.lng !== "number")
+    ) {
+      const resolved = await resolveCoordsFromMapUrl(prepared.location.mapUrl);
+      if (resolved) {
+        prepared.location = { ...prepared.location, lat: resolved.lat, lng: resolved.lng };
+      } else if (s.location?.mapUrl !== prepared.location.mapUrl) {
+        // Don't keep stale coordinates from a previous map link
+        const nextLoc = { ...prepared.location };
+        delete nextLoc.lat;
+        delete nextLoc.lng;
+        prepared.location = nextLoc;
+      }
+    }
+    Object.assign(s, prepared);
     try {
       await s.save();
     } catch (e) {
@@ -586,11 +619,17 @@ export class ShopsService {
           throw new AppException("CATALOG_CATEGORY_NOT_FOUND");
       }
       if (body.price !== undefined && !isValidPrice(body.price))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "price", message: "Price must be a non-negative number with up to 2 decimals." },
+        ]);
       if (body.imageUrl && !isValidHttpUrl(body.imageUrl))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "imageUrl", message: "Image URL must be a valid http(s) URL." },
+        ]);
       if ((body.tags?.length ?? 0) > SHOP_LIMITS.TAGS)
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "tags", message: `Maximum ${SHOP_LIMITS.TAGS} tags allowed.` },
+        ]);
       return this.items.create({
         ...body,
         categoryId: body.categoryId ? new Types.ObjectId(body.categoryId) : null,
@@ -605,7 +644,9 @@ export class ShopsService {
       if (body.description !== undefined) this.validateI18n(body.description, SHOP_LIMITS.TEXT);
       if (body.unit !== undefined) this.validateI18n(body.unit, SHOP_LIMITS.UNIT);
       if ((body.tags?.length ?? 0) > SHOP_LIMITS.TAGS)
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "tags", message: `Maximum ${SHOP_LIMITS.TAGS} tags allowed.` },
+        ]);
       if (body.categoryId) {
         if (!Types.ObjectId.isValid(body.categoryId))
           throw new AppException("CATALOG_CATEGORY_NOT_FOUND");
@@ -613,9 +654,13 @@ export class ShopsService {
           throw new AppException("CATALOG_CATEGORY_NOT_FOUND");
       }
       if (body.price !== undefined && !isValidPrice(body.price))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "price", message: "Price must be a non-negative number with up to 2 decimals." },
+        ]);
       if (body.imageUrl && !isValidHttpUrl(body.imageUrl))
-        throw new AppException("COMMON_VALIDATION_FAILED");
+        throw new AppException("COMMON_VALIDATION_FAILED", [
+          { field: "imageUrl", message: "Image URL must be a valid http(s) URL." },
+        ]);
       Object.assign(item, {
         ...body,
         ...(body.categoryId !== undefined
@@ -633,6 +678,22 @@ export class ShopsService {
       .lean()
       .exec();
     if (!s) throw new AppException("SHOP_NOT_FOUND");
+    if (
+      typeof s.location?.mapUrl === "string" &&
+      s.location.mapUrl &&
+      (typeof s.location.lat !== "number" || typeof s.location.lng !== "number")
+    ) {
+      const resolved = await resolveCoordsFromMapUrl(s.location.mapUrl);
+      if (resolved) {
+        s.location = { ...s.location, lat: resolved.lat, lng: resolved.lng };
+        await this.shops
+          .updateOne(
+            { _id: s._id },
+            { $set: { "location.lat": resolved.lat, "location.lng": resolved.lng } },
+          )
+          .exec();
+      }
+    }
     const fields = [
       "slug",
       "name",

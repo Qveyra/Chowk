@@ -26,6 +26,7 @@
 - [x] 8. Against the real API, not mocks: clear a Sections body, save, reload the public page. Old text must not return. Also check the Contact map preview actually renders.
 - [x] 9. Replace native `<select>` everywhere with themed Radix `Select` (and `SearchableSelect` for server-searched shop pickers), plus split `test:responsive` per viewport to prevent 60s cumulative timeout.
 - [x] 10. Global `ads.enabled` switch in Platform Settings (`AdsService.publicForShop` returns `[]` when off) + quick per-ad On/Off `Switch` in `/superadmin/ads`.
+- [x] 10b. Instant click feedback & no double actions: `Button` loading/spinner/`aria-busy`/ref-guard + standardized size/radius scale, `ConfirmDialog`/`FormDialog`/`RowActionsMenu` promise guards, `NavigationProgress` top bar, and 200ms delayed `PageLoader`.
 
 ## Decisions
 

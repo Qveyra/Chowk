@@ -1,13 +1,39 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 export function PageLoader({
   label = "Loading...",
   fullScreen = true,
+  delayMs = 0,
 }: {
   label?: string;
   fullScreen?: boolean;
+  delayMs?: number;
 }) {
+  const [visible, setVisible] = useState(delayMs <= 0);
+
+  useEffect(() => {
+    if (delayMs <= 0) {
+      setVisible(true);
+      return;
+    }
+    const timer = setTimeout(() => setVisible(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [delayMs]);
+
+  if (!visible) {
+    return (
+      <div
+        className={fullScreen ? "min-h-dvh bg-background" : "min-h-[60dvh] bg-background"}
+        aria-busy="true"
+      />
+    );
+  }
+
   return (
     <div
-      className={`flex flex-col items-center justify-center bg-background p-4 ${
+      className={`flex flex-col items-center justify-center bg-background p-4 transition-opacity duration-150 motion-reduce:transition-none ${
         fullScreen ? "min-h-dvh" : "min-h-[60dvh]"
       }`}
       role="status"

@@ -535,7 +535,12 @@ export function SuperadminShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 md:p-8">{children}</main>
+        <main
+          key={pathname}
+          className="flex-1 p-4 transition-opacity duration-150 motion-reduce:transition-none sm:p-6 md:p-8"
+        >
+          {children}
+        </main>
 
         {/* Slim Footer */}
         <footer className="border-t border-border bg-card px-4 py-2 sm:px-6">

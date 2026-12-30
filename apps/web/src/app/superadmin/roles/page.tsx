@@ -9,7 +9,7 @@ import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { Input } from "../../../components/ui/input";
 import { Select } from "../../../components/ui/select";
-import { Spinner } from "../../../components/ui/spinner";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Table } from "../../../components/ui/table";
 import { useToast } from "../../../components/ui/toast";
 import { useAuth } from "../../../lib/auth-context";
@@ -180,7 +180,7 @@ export default function SuperadminRolesPage() {
       </div>
 
       {rolesQuery.isLoading ? (
-        <Spinner label="Loading roles..." />
+        <PageLoader label="Loading roles..." fullScreen={false} />
       ) : roles.length === 0 ? (
         <EmptyState title="No roles found" />
       ) : (

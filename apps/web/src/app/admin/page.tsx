@@ -6,7 +6,7 @@ import { templateHas } from "@chowk/shared";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { Spinner } from "../../components/ui/spinner";
+import { PageLoader } from "../../components/ui/page-loader";
 import { useToast } from "../../components/ui/toast";
 import type { ShopRecord } from "../../lib/admin-types";
 import { useAuth } from "../../lib/auth-context";
@@ -22,7 +22,7 @@ export default function AdminDashboardPage() {
   });
 
   if (shopQuery.isLoading) {
-    return <Spinner label="Loading shop..." />;
+    return <PageLoader label="Loading shop..." fullScreen={false} />;
   }
 
   const shop = shopQuery.data?.data;

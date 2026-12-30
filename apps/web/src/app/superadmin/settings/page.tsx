@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiErrorDetail, PlatformSettings } from "@chowk/shared";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
-import { Spinner } from "../../../components/ui/spinner";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Switch } from "../../../components/ui/switch";
 import { useToast } from "../../../components/ui/toast";
 import { ApiClientError } from "../../../lib/api-client";
@@ -58,7 +58,7 @@ export default function SuperadminSettingsPage() {
   });
 
   if (settingsQuery.isLoading || !draft) {
-    return <Spinner label="Loading settings..." />;
+    return <PageLoader label="Loading settings..." fullScreen={false} />;
   }
 
   const handleSubmit = (e: FormEvent) => {

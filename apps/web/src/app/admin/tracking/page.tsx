@@ -6,7 +6,7 @@ import { templateHas } from "@chowk/shared";
 import { TrackingManager } from "../../../components/admin/tracking-manager";
 import { Button } from "../../../components/ui/button";
 import { EmptyState } from "../../../components/ui/empty-state";
-import { Spinner } from "../../../components/ui/spinner";
+import { PageLoader } from "../../../components/ui/page-loader";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
 
@@ -20,7 +20,7 @@ export default function AdminTrackingPage() {
   });
 
   if (shopQuery.isLoading) {
-    return <Spinner label="Loading tracking..." />;
+    return <PageLoader label="Loading tracking..." fullScreen={false} />;
   }
 
   const shop = shopQuery.data?.data;

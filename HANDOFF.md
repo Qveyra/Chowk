@@ -17,7 +17,7 @@
 ## Tasks
 
 - [x] 1. Fix mobile tabs: active tab must be visible on first load and after refresh (`?tab=catalog`, `?tab=danger` at 375px).
-- [ ] 2. One loader: make `PageLoader` reusable and use it for every page-level load, including Settings. No layout jump. Buttons keep small inline spinner.
+- [x] 2. One loader: make `PageLoader` reusable and use it for every page-level load, including Settings. No layout jump. Buttons keep small inline spinner.
 - [ ] 3. Sidebar: during navigation the clicked item must get the full active style, and the old one must lose it.
 - [ ] 4. Shops, Users, Roles, Ads: use `PageHeader` and a shared filter bar and table. Stacked cards on mobile, readable labels (no `GENERAL`, `MENU_QR`, `PLATFORM`), small row actions with Delete in an overflow menu plus confirm, pagination from API, empty and error states, filters in URL.
 - [ ] 5. Users: block deleting yourself or the last superadmin, in UI and API (stop/report if API allows it).
@@ -36,4 +36,4 @@
 
 ## Next Step
 
-- Complete Task 2: use `PageLoader` for every page-level load (including Settings, Shops, Users, Roles, Ads, Admin pages) without layout jump.
+- Complete Task 3: ensure sidebar navigation updates active style immediately on click (and clears old item).

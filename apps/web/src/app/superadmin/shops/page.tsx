@@ -13,7 +13,6 @@ import { Input } from "../../../components/ui/input";
 import { PageLoader } from "../../../components/ui/page-loader";
 import { Pagination } from "../../../components/ui/pagination";
 import { Select } from "../../../components/ui/select";
-import { Spinner } from "../../../components/ui/spinner";
 import { Table } from "../../../components/ui/table";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
@@ -162,7 +161,7 @@ function SuperadminShopsContent() {
       </Card>
 
       {shopsQuery.isLoading ? (
-        <Spinner label="Loading shops..." />
+        <PageLoader label="Loading shops..." fullScreen={false} />
       ) : shops.length === 0 ? (
         <EmptyState
           title="No shops found"

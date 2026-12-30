@@ -13,7 +13,6 @@ import { Input } from "../../../components/ui/input";
 import { PageLoader } from "../../../components/ui/page-loader";
 import { Pagination } from "../../../components/ui/pagination";
 import { Select } from "../../../components/ui/select";
-import { Spinner } from "../../../components/ui/spinner";
 import { Table } from "../../../components/ui/table";
 import { Tabs } from "../../../components/ui/tabs";
 import { Textarea } from "../../../components/ui/textarea";
@@ -380,7 +379,7 @@ function SuperadminUsersContent() {
       </Card>
 
       {usersQuery.isLoading ? (
-        <Spinner label="Loading users..." />
+        <PageLoader label="Loading users..." fullScreen={false} />
       ) : users.length === 0 ? (
         <EmptyState title="No users found" />
       ) : (

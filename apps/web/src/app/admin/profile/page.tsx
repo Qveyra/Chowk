@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ShopProfileEditor } from "../../../components/admin/shop-profile-editor";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { PageLoader } from "../../../components/ui/page-loader";
-import { Spinner } from "../../../components/ui/spinner";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
 
@@ -19,7 +18,7 @@ export default function AdminProfilePage() {
   });
 
   if (shopQuery.isLoading) {
-    return <Spinner label="Loading shop profile..." />;
+    return <PageLoader label="Loading shop profile..." fullScreen={false} />;
   }
 
   const shop = shopQuery.data?.data;

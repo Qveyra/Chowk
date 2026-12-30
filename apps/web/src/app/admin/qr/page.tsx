@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { templateHas } from "@chowk/shared";
 import { QrGenerator } from "../../../components/admin/qr-generator";
 import { EmptyState } from "../../../components/ui/empty-state";
-import { Spinner } from "../../../components/ui/spinner";
+import { PageLoader } from "../../../components/ui/page-loader";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
 
@@ -18,7 +18,7 @@ export default function AdminQrPage() {
   });
 
   if (shopQuery.isLoading) {
-    return <Spinner label="Loading QR generator..." />;
+    return <PageLoader label="Loading QR generator..." fullScreen={false} />;
   }
 
   const shop = shopQuery.data?.data;

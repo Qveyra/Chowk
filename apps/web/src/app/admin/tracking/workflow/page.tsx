@@ -6,7 +6,7 @@ import { templateHas } from "@chowk/shared";
 import { TrackingWorkflowEditor } from "../../../../components/admin/tracking-workflow-editor";
 import { Button } from "../../../../components/ui/button";
 import { EmptyState } from "../../../../components/ui/empty-state";
-import { Spinner } from "../../../../components/ui/spinner";
+import { PageLoader } from "../../../../components/ui/page-loader";
 import type { ShopRecord } from "../../../../lib/admin-types";
 import { useAuth } from "../../../../lib/auth-context";
 
@@ -20,7 +20,7 @@ export default function AdminTrackingWorkflowPage() {
   });
 
   if (shopQuery.isLoading) {
-    return <Spinner label="Loading workflow..." />;
+    return <PageLoader label="Loading workflow..." fullScreen={false} />;
   }
 
   const shop = shopQuery.data?.data;

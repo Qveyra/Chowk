@@ -11,7 +11,7 @@ import { EmptyState } from "../../../components/ui/empty-state";
 import { Input } from "../../../components/ui/input";
 import { Pagination } from "../../../components/ui/pagination";
 import { Select } from "../../../components/ui/select";
-import { Spinner } from "../../../components/ui/spinner";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Switch } from "../../../components/ui/switch";
 import { Table } from "../../../components/ui/table";
 import { useToast } from "../../../components/ui/toast";
@@ -199,7 +199,7 @@ export default function SuperadminAdsPage() {
       </Card>
 
       {adsQuery.isLoading ? (
-        <Spinner label="Loading ads..." />
+        <PageLoader label="Loading ads..." fullScreen={false} />
       ) : ads.length === 0 ? (
         <EmptyState title="No ads found" description="Create an ad or adjust your filters." />
       ) : (

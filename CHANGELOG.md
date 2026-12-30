@@ -6,6 +6,7 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- Gated `AuthProvider` mount-time `POST /api/v1/auth/refresh` on a `localStorage` session hint (plus protected `/admin` and `/superadmin` routes) and cleared stale session state on any `401`/`AUTH_UNAUTHENTICATED` response.
 - In-place category filtering on public shop home pages (`HomeCatalogBrowser`) so clicking category pills filters items without redirecting away from `/{slug}`.
 
 - Overhauled Catalog UI (`CatalogEditor` with compact category rows, optimistic reorder with rollback, `DataTable`/`FilterBar` paginated items, `FormDialog` item modal with `Rs.` price, chip tags, and compact `ImageUploadField`) and added instant click feedback + double-action guards across shared UI components (`Button`, `ConfirmDialog`, `FormDialog`, `RowActionsMenu`, `NavigationProgress`, 200ms delayed `PageLoader`).

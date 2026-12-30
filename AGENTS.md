@@ -46,6 +46,7 @@ Chowk is a multi-tenant shop site builder. See [README](README.md) and the relev
 
 ## Status log
 
+- Step AUTH-REFRESH-GUARD (fast track) — 2026-12-30: Gated `AuthProvider` mount-time `POST /api/v1/auth/refresh` on a `localStorage` session hint (plus `/admin` and `/superadmin` routes) to eliminate `AUTH_REFRESH_INVALID` spam on public pages and `/login`, and cleared auth state on failed `401`/`AUTH_UNAUTHENTICATED` refreshes.
 - Step HOME-CATEGORY-FILTER (fast track) — 2026-12-30: Replaced redirecting `CategoryShortcuts` links on `ShopHome` (`GENERAL` and `MENU_QR`) with client-side `HomeCatalogBrowser` so category pills filter items in place without navigating to `/[slug]/catalog`.
 
 - Step CATALOG-AND-FEEDBACK (fast track) — 2026-12-30: Standardized `Button` size/radius scale + loading/ref-guard, added promise guards to `ConfirmDialog`/`FormDialog`/`RowActionsMenu`, `NavigationProgress` bar, 200ms delayed `PageLoader`, and rebuilt `CatalogEditor` (compact category rows with optimistic reorder + overflow menu, `DataTable`/`FilterBar` paginated items, `FormDialog` item modal with `Rs.` price, chip tags, and compact `ImageUploadField`).

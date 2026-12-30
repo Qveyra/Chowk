@@ -33,6 +33,36 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const SESSION_HINT_KEY = "qveyra_has_session";
+
+function readSessionHint(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(SESSION_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionHint(active: boolean): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (active) {
+      window.localStorage.setItem(SESSION_HINT_KEY, "1");
+    } else {
+      window.localStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isProtectedPath(): boolean {
+  if (typeof window === "undefined") return false;
+  const p = window.location.pathname;
+  return (
+    p === "/admin" || p.startsWith("/admin/") || p === "/superadmin" || p.startsWith("/superadmin/")
+  );
+}
 
 function getApiBase(): string {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -94,9 +124,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         const data = await parseApiResponse<AuthRefreshDto>(res);
         accessTokenRef.current = data.data.accessToken;
+        writeSessionHint(true);
         return data.data.accessToken;
       } catch {
         accessTokenRef.current = null;
+        writeSessionHint(false);
         return null;
       } finally {
         refreshPromiseRef.current = null;
@@ -128,11 +160,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         return await execute(accessTokenRef.current);
       } catch (error) {
-        if (error instanceof ApiClientError && error.code === "AUTH_TOKEN_EXPIRED") {
+        if (
+          error instanceof ApiClientError &&
+          (error.code === "AUTH_TOKEN_EXPIRED" ||
+            error.code === "AUTH_UNAUTHENTICATED" ||
+            error.status === 401)
+        ) {
           const nextToken = await refreshAccessToken();
           if (nextToken) {
             return execute(nextToken);
           }
+          accessTokenRef.current = null;
+          writeSessionHint(false);
           setUser(null);
           setEffectivePermissions([]);
         }
@@ -145,6 +184,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     (async () => {
+      if (!readSessionHint() && !isProtectedPath()) {
+        setIsLoading(false);
+        return;
+      }
       const token = await refreshAccessToken();
       if (!active) return;
       if (!token) {
@@ -159,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         if (!active) return;
         accessTokenRef.current = null;
+        writeSessionHint(false);
         setUser(null);
         setEffectivePermissions([]);
       } finally {
@@ -180,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       const result = await parseApiResponse<AuthLoginDto>(response);
       accessTokenRef.current = result.data.accessToken;
+      writeSessionHint(true);
       setUser(result.data.user);
       setEffectivePermissions(result.data.effectivePermissions);
       queryClient.clear();
@@ -196,6 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } finally {
       accessTokenRef.current = null;
+      writeSessionHint(false);
       setUser(null);
       setEffectivePermissions([]);
       queryClient.clear();

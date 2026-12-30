@@ -3,19 +3,29 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, Plus } from "lucide-react";
 import { BUSINESS_TYPES, ShopStatus, TemplateType } from "@chowk/shared";
 import { Badge, type BadgeVariant } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
-import { EmptyState } from "../../../components/ui/empty-state";
+import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
+import { ConfirmDialog } from "../../../components/ui/dialog";
+import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
+import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
-import { Pagination } from "../../../components/ui/pagination";
+import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
 import { Select } from "../../../components/ui/select";
-import { Table } from "../../../components/ui/table";
+import { useToast } from "../../../components/ui/toast";
+import {
+  formatBusinessType,
+  formatShopStatus,
+  formatTemplateType,
+} from "../../../lib/admin-formatters";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
+import { friendlyErrorMessage } from "../../../lib/error-helpers";
 
 const STATUS_BADGE: Record<`${ShopStatus}`, BadgeVariant> = {
   ACTIVE: "success",
@@ -37,6 +47,11 @@ function SuperadminShopsContent() {
   const { authedFetch, hasPermission } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  const canCreate = hasPermission("shops:create");
+  const canDelete = hasPermission("shops:delete");
 
   const rawStatus = searchParams.get("status") ?? "";
   const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "";
@@ -51,6 +66,7 @@ function SuperadminShopsContent() {
   const page = parsePositiveInt(searchParams.get("page"), 1);
 
   const [qInput, setQInput] = useState(urlQ);
+  const [deleteTarget, setDeleteTarget] = useState<ShopRecord | null>(null);
 
   useEffect(() => {
     setQInput(urlQ);
@@ -101,131 +117,250 @@ function SuperadminShopsContent() {
     queryFn: () => authedFetch<ShopRecord[]>(`shops?${params.toString()}`),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => authedFetch(`shops/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ["superadmin", "shops"] });
+      showToast("Shop deleted.", "success");
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      showToast(friendlyErrorMessage(err), "error");
+    },
+  });
+
   const shops = shopsQuery.data?.data ?? [];
   const meta = shopsQuery.data?.meta;
+  const hasActiveFilters = Boolean(urlQ || status || templateType || businessType);
+
+  const columns: DataTableColumn<ShopRecord>[] = [
+    {
+      key: "shop",
+      header: "Shop",
+      render: (shop) => (
+        <div>
+          <p className="font-semibold text-foreground">{shop.name.en}</p>
+          <p className="text-xs text-muted-foreground">/{shop.slug}</p>
+        </div>
+      ),
+    },
+    {
+      key: "template",
+      header: "Template",
+      render: (shop) => (
+        <span className="font-medium text-foreground">{formatTemplateType(shop.templateType)}</span>
+      ),
+    },
+    {
+      key: "business",
+      header: "Business",
+      render: (shop) => (
+        <span className="text-muted-foreground">
+          {(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType])
+            .map((b) => formatBusinessType(b))
+            .join(", ")}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (shop) => (
+        <Badge variant={STATUS_BADGE[shop.status]}>{formatShopStatus(shop.status)}</Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (shop) => (
+        <RowActionsMenu
+          menuLabel={`Actions for ${shop.name.en}`}
+          overflowActions={
+            canDelete
+              ? [
+                  {
+                    label: "Delete",
+                    destructive: true,
+                    onClick: () => setDeleteTarget(shop),
+                  },
+                ]
+              : []
+          }
+        >
+          {shop.status === "ACTIVE" ? (
+            <a
+              href={`/${shop.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            >
+              <span>Site</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          ) : null}
+          <Link
+            href={`/superadmin/shops/${shop._id}`}
+            className="inline-flex min-h-9 items-center rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          >
+            Manage
+          </Link>
+        </RowActionsMenu>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Shops</h1>
-          <p className="text-sm text-muted-foreground">Search, filter, and manage all shops.</p>
-        </div>
-        {hasPermission("shops:create") ? (
-          <Link href="/superadmin/shops/new">
-            <Button>New shop</Button>
-          </Link>
-        ) : null}
-      </div>
+      <PageHeader
+        title="Shops"
+        actions={
+          canCreate ? (
+            <Link href="/superadmin/shops/new">
+              <Button className="min-h-11 rounded-xl px-4 py-2 text-sm">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>New shop</span>
+              </Button>
+            </Link>
+          ) : undefined
+        }
+      />
 
-      <Card>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input
-            label="Search"
-            placeholder="Name or slug"
-            value={qInput}
-            onChange={(e) => {
-              const val = e.target.value;
-              setQInput(val);
-              updateUrl({ q: val.trim() ? val : null, page: 1 }, "replace");
-            }}
-          />
-          <Select
-            label="Status"
-            value={status}
-            onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
-            options={[
-              { value: "", label: "All statuses" },
-              ...Object.values(ShopStatus).map((s) => ({ value: s, label: s })),
-            ]}
-          />
-          <Select
-            label="Template"
-            value={templateType}
-            onChange={(e) => updateUrl({ templateType: e.target.value || null, page: 1 })}
-            options={[
-              { value: "", label: "All templates" },
-              ...Object.values(TemplateType).map((t) => ({ value: t, label: t })),
-            ]}
-          />
-          <Select
-            label="Business type"
-            value={businessType}
-            onChange={(e) => updateUrl({ businessType: e.target.value || null, page: 1 })}
-            options={[
-              { value: "", label: "All business types" },
-              ...BUSINESS_TYPES.map((b) => ({ value: b, label: b })),
-            ]}
-          />
-        </div>
-      </Card>
-
-      {shopsQuery.isLoading ? (
-        <PageLoader label="Loading shops..." fullScreen={false} />
-      ) : shops.length === 0 ? (
-        <EmptyState
-          title="No shops found"
-          description="Try adjusting your filters or create a new shop."
+      <FilterBar
+        columns={4}
+        hasActiveFilters={hasActiveFilters}
+        onClear={() => router.push("/superadmin/shops")}
+      >
+        <Input
+          label="Search"
+          placeholder="Name or slug"
+          value={qInput}
+          onChange={(e) => {
+            const val = e.target.value;
+            setQInput(val);
+            updateUrl({ q: val.trim() ? val : null, page: 1 }, "replace");
+          }}
         />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr className="border-b border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3">Shop</th>
-                <th className="px-4 py-3">Template</th>
-                <th className="px-4 py-3">Business</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {shops.map((shop) => (
-                <tr key={shop._id} className="hover:bg-muted/50">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-foreground">{shop.name.en}</p>
-                    <p className="text-xs text-muted-foreground">/{shop.slug}</p>
-                  </td>
-                  <td className="px-4 py-3 font-medium">{shop.templateType}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType]).join(
-                      ", ",
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant={STATUS_BADGE[shop.status]}>{shop.status}</Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <a
-                        href={`/${shop.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
-                      >
-                        View site
-                      </a>
-                      <Link href={`/superadmin/shops/${shop._id}`}>
-                        <Button variant="secondary" className="text-xs">
-                          Manage
-                        </Button>
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+        <Select
+          label="Status"
+          value={status}
+          onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All statuses" },
+            ...Object.values(ShopStatus).map((s) => ({
+              value: s,
+              label: formatShopStatus(s),
+            })),
+          ]}
+        />
+        <Select
+          label="Template"
+          value={templateType}
+          onChange={(e) => updateUrl({ templateType: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All templates" },
+            ...Object.values(TemplateType).map((t) => ({
+              value: t,
+              label: formatTemplateType(t),
+            })),
+          ]}
+        />
+        <Select
+          label="Business type"
+          value={businessType}
+          onChange={(e) => updateUrl({ businessType: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All business types" },
+            ...BUSINESS_TYPES.map((b) => ({
+              value: b,
+              label: formatBusinessType(b),
+            })),
+          ]}
+        />
+      </FilterBar>
 
-          {meta ? (
-            <Pagination
-              page={meta.page}
-              totalPages={meta.totalPages}
-              onPageChange={(nextPage) => updateUrl({ page: nextPage })}
-            />
-          ) : null}
-        </>
-      )}
+      <DataTable
+        items={shops}
+        getKey={(s) => s._id}
+        columns={columns}
+        isLoading={shopsQuery.isLoading}
+        isError={shopsQuery.isError}
+        onRetry={() => void shopsQuery.refetch()}
+        loadingLabel="Loading shops..."
+        errorTitle="Could not load shops."
+        emptyTitle="No shops found"
+        emptyDescription="Try adjusting your filters or create a new shop."
+        page={meta?.page}
+        totalPages={meta?.totalPages}
+        onPageChange={(nextPage) => updateUrl({ page: nextPage })}
+        renderMobileCard={(shop) => (
+          <Card key={shop._id} className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-foreground">{shop.name.en}</p>
+                <p className="text-xs text-muted-foreground">/{shop.slug}</p>
+              </div>
+              <Badge variant={STATUS_BADGE[shop.status]}>{formatShopStatus(shop.status)}</Badge>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span>{formatTemplateType(shop.templateType)}</span>
+              <span>·</span>
+              <span>
+                {(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType])
+                  .map((b) => formatBusinessType(b))
+                  .join(", ")}
+              </span>
+            </div>
+            <RowActionsMenu
+              menuLabel={`Actions for ${shop.name.en}`}
+              overflowActions={
+                canDelete
+                  ? [
+                      {
+                        label: "Delete",
+                        destructive: true,
+                        onClick: () => setDeleteTarget(shop),
+                      },
+                    ]
+                  : []
+              }
+            >
+              {shop.status === "ACTIVE" ? (
+                <a
+                  href={`/${shop.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+                >
+                  <span>Site</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              ) : null}
+              <Link
+                href={`/superadmin/shops/${shop._id}`}
+                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                Manage
+              </Link>
+            </RowActionsMenu>
+          </Card>
+        )}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget._id)}
+        title="Delete shop"
+        description={`Soft-delete "${deleteTarget?.name.en}"? This hides the shop and frees its slug.`}
+        confirmLabel="Delete"
+        requireText={deleteTarget?.slug}
+        requireTextLabel={
+          deleteTarget ? `Type "${deleteTarget.slug}" to confirm deletion` : undefined
+        }
+        isPending={deleteMutation.isPending}
+      />
     </div>
   );
 }

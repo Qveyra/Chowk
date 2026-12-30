@@ -1,21 +1,25 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { BUSINESS_TYPES, type AdDto, type BusinessType } from "@chowk/shared";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
+import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
 import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
-import { EmptyState } from "../../../components/ui/empty-state";
+import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
-import { Pagination } from "../../../components/ui/pagination";
-import { Select } from "../../../components/ui/select";
+import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
+import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
+import { Select } from "../../../components/ui/select";
 import { Switch } from "../../../components/ui/switch";
-import { Table } from "../../../components/ui/table";
 import { useToast } from "../../../components/ui/toast";
 import { ImageUploadField } from "../../../components/admin/image-upload-field";
+import { formatBusinessType } from "../../../lib/admin-formatters";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
 
@@ -47,8 +51,19 @@ function toDateInput(iso?: string | null): string {
   return iso.slice(0, 10);
 }
 
-export default function SuperadminAdsPage() {
+const VALID_ACTIVE = new Set<string>(["true", "false"]);
+const VALID_BUSINESS_TYPES = new Set<string>(BUSINESS_TYPES);
+
+function parsePositiveInt(raw: string | null, fallback = 1): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
+
+function SuperadminAdsContent() {
   const { authedFetch, hasPermission } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -56,9 +71,34 @@ export default function SuperadminAdsPage() {
   const canUpdate = hasPermission("ads:update");
   const canDelete = hasPermission("ads:delete");
 
-  const [activeFilter, setActiveFilter] = useState("");
-  const [businessFilter, setBusinessFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const rawActive = searchParams.get("active") ?? "";
+  const activeFilter = VALID_ACTIVE.has(rawActive) ? rawActive : "";
+
+  const rawBiz = searchParams.get("businessType") ?? "";
+  const businessFilter = VALID_BUSINESS_TYPES.has(rawBiz) ? rawBiz : "";
+
+  const page = parsePositiveInt(searchParams.get("page"), 1);
+
+  const updateUrl = (updates: Record<string, string | number | null>) => {
+    const next = new URLSearchParams();
+    const merged: Record<string, string> = {
+      active: activeFilter,
+      businessType: businessFilter,
+      page: String(page),
+    };
+    for (const [k, v] of Object.entries(updates)) {
+      if (v === null || v === "" || (k === "page" && Number(v) <= 1)) {
+        delete merged[k];
+      } else {
+        merged[k] = String(v);
+      }
+    }
+    for (const [k, v] of Object.entries(merged)) {
+      if (v && !(k === "page" && v === "1")) next.set(k, v);
+    }
+    const qs = next.toString();
+    router.push(qs ? `/superadmin/ads?${qs}` : "/superadmin/ads");
+  };
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<AdFormState>(EMPTY_AD);
@@ -155,116 +195,196 @@ export default function SuperadminAdsPage() {
 
   const ads = adsQuery.data?.data?.items ?? [];
   const meta = adsQuery.data?.data?.meta ?? adsQuery.data?.meta;
+  const hasActiveFilters = Boolean(activeFilter || businessFilter);
+
+  const columns: DataTableColumn<AdDto>[] = [
+    {
+      key: "ad",
+      header: "Ad",
+      render: (ad) => (
+        <div className="flex items-center gap-3">
+          <img
+            src={ad.imageUrl}
+            alt={ad.title.en}
+            className="h-10 w-16 shrink-0 rounded-lg object-cover"
+          />
+          <div className="min-w-0">
+            <p className="truncate font-semibold text-foreground">{ad.title.en}</p>
+            <p className="truncate text-xs text-muted-foreground">{ad.linkUrl}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "businessType",
+      header: "Business type",
+      render: (ad) => (
+        <span className="text-muted-foreground">
+          {formatBusinessType(ad.advertiserBusinessType)}
+        </span>
+      ),
+    },
+    {
+      key: "schedule",
+      header: "Schedule",
+      render: (ad) => (
+        <span className="text-xs text-muted-foreground">
+          {ad.startsAt || ad.endsAt
+            ? `${toDateInput(ad.startsAt) || "Now"} → ${toDateInput(ad.endsAt) || "Open"}`
+            : "Always"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (ad) => (
+        <Badge variant={ad.active ? "success" : "neutral"}>
+          {ad.active ? "Active" : "Inactive"}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (ad) => (
+        <RowActionsMenu
+          menuLabel={`Actions for ${ad.title.en}`}
+          overflowActions={
+            canDelete
+              ? [
+                  {
+                    label: "Delete",
+                    destructive: true,
+                    onClick: () => setDeleteTarget(ad),
+                  },
+                ]
+              : []
+          }
+        >
+          {canUpdate ? (
+            <Button
+              variant="secondary"
+              onClick={() => openEdit(ad)}
+              className="min-h-9 rounded-xl px-3 py-1.5 text-xs"
+            >
+              Edit
+            </Button>
+          ) : null}
+        </RowActionsMenu>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Ads</h1>
-          <p className="text-sm text-muted-foreground">
-            Cross-promoted ads shown on shops of different business types.
-          </p>
-        </div>
-        {canCreate ? <Button onClick={openCreate}>New ad</Button> : null}
-      </div>
+      <PageHeader
+        title="Ads"
+        actions={
+          canCreate ? (
+            <Button onClick={openCreate} className="min-h-11 rounded-xl px-4 py-2 text-sm">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New ad</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <Card>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Select
-            label="Status"
-            value={activeFilter}
-            onChange={(e) => {
-              setActiveFilter(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: "", label: "All" },
-              { value: "true", label: "Active" },
-              { value: "false", label: "Inactive" },
-            ]}
-          />
-          <Select
-            label="Advertiser business type"
-            value={businessFilter}
-            onChange={(e) => {
-              setBusinessFilter(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: "", label: "All business types" },
-              ...BUSINESS_TYPES.map((b) => ({ value: b, label: b })),
-            ]}
-          />
-        </div>
-      </Card>
+      <FilterBar
+        columns={2}
+        hasActiveFilters={hasActiveFilters}
+        onClear={() => router.push("/superadmin/ads")}
+      >
+        <Select
+          label="Status"
+          value={activeFilter}
+          onChange={(e) => updateUrl({ active: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All statuses" },
+            { value: "true", label: "Active" },
+            { value: "false", label: "Inactive" },
+          ]}
+        />
+        <Select
+          label="Advertiser business type"
+          value={businessFilter}
+          onChange={(e) => updateUrl({ businessType: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All business types" },
+            ...BUSINESS_TYPES.map((b) => ({ value: b, label: formatBusinessType(b) })),
+          ]}
+        />
+      </FilterBar>
 
-      {adsQuery.isLoading ? (
-        <PageLoader label="Loading ads..." fullScreen={false} />
-      ) : ads.length === 0 ? (
-        <EmptyState title="No ads found" description="Create an ad or adjust your filters." />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr className="border-b border-border bg-muted text-xs font-semibold uppercase text-muted-foreground">
-                <th className="px-4 py-3">Ad</th>
-                <th className="px-4 py-3">Business type</th>
-                <th className="px-4 py-3">Schedule</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {ads.map((ad) => (
-                <tr key={ad._id}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={ad.imageUrl}
-                        alt={ad.title.en}
-                        className="h-10 w-16 shrink-0 rounded object-cover"
-                      />
-                      <div>
-                        <p className="font-semibold">{ad.title.en}</p>
-                        <p className="text-xs text-muted-foreground">{ad.linkUrl}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{ad.advertiserBusinessType}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {ad.startsAt || ad.endsAt
-                      ? `${toDateInput(ad.startsAt) || "Now"} → ${toDateInput(ad.endsAt) || "Open"}`
-                      : "Always"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant={ad.active ? "success" : "neutral"}>
-                      {ad.active ? "Active" : "Inactive"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      {canUpdate ? (
-                        <Button variant="secondary" onClick={() => openEdit(ad)}>
-                          Edit
-                        </Button>
-                      ) : null}
-                      {canDelete ? (
-                        <Button variant="danger" onClick={() => setDeleteTarget(ad)}>
-                          Delete
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-
-          {meta ? (
-            <Pagination page={meta.page} totalPages={meta.totalPages} onPageChange={setPage} />
-          ) : null}
-        </>
-      )}
+      <DataTable
+        items={ads}
+        getKey={(a) => a._id}
+        columns={columns}
+        isLoading={adsQuery.isLoading}
+        isError={adsQuery.isError}
+        onRetry={() => void adsQuery.refetch()}
+        loadingLabel="Loading ads..."
+        errorTitle="Could not load ads."
+        emptyTitle="No ads found"
+        emptyDescription="Create an ad or adjust your filters."
+        page={meta?.page}
+        totalPages={meta?.totalPages}
+        onPageChange={(nextPage) => updateUrl({ page: nextPage })}
+        renderMobileCard={(ad) => (
+          <Card key={ad._id} className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={ad.imageUrl}
+                  alt={ad.title.en}
+                  className="h-10 w-16 shrink-0 rounded-lg object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-foreground">{ad.title.en}</p>
+                  <p className="truncate text-xs text-muted-foreground">{ad.linkUrl}</p>
+                </div>
+              </div>
+              <Badge variant={ad.active ? "success" : "neutral"}>
+                {ad.active ? "Active" : "Inactive"}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span>{formatBusinessType(ad.advertiserBusinessType)}</span>
+              <span>·</span>
+              <span>
+                {ad.startsAt || ad.endsAt
+                  ? `${toDateInput(ad.startsAt) || "Now"} → ${toDateInput(ad.endsAt) || "Open"}`
+                  : "Always"}
+              </span>
+            </div>
+            <RowActionsMenu
+              menuLabel={`Actions for ${ad.title.en}`}
+              overflowActions={
+                canDelete
+                  ? [
+                      {
+                        label: "Delete",
+                        destructive: true,
+                        onClick: () => setDeleteTarget(ad),
+                      },
+                    ]
+                  : []
+              }
+            >
+              {canUpdate ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => openEdit(ad)}
+                  className="min-h-11 rounded-xl px-3 py-2 text-xs"
+                >
+                  Edit
+                </Button>
+              ) : null}
+            </RowActionsMenu>
+          </Card>
+        )}
+      />
 
       <Dialog
         open={dialogOpen}
@@ -350,5 +470,13 @@ export default function SuperadminAdsPage() {
         isPending={deleteMutation.isPending}
       />
     </div>
+  );
+}
+
+export default function SuperadminAdsPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading ads..." fullScreen={false} />}>
+      <SuperadminAdsContent />
+    </Suspense>
   );
 }

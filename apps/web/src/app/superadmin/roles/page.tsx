@@ -1,17 +1,23 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { RoleScope, type PermissionDto, type RoleDto } from "@chowk/shared";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { Card } from "../../../components/ui/card";
+import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
 import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
-import { EmptyState } from "../../../components/ui/empty-state";
+import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
-import { Select } from "../../../components/ui/select";
+import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
-import { Table } from "../../../components/ui/table";
+import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
+import { Select } from "../../../components/ui/select";
 import { useToast } from "../../../components/ui/toast";
+import { formatRoleScope } from "../../../lib/admin-formatters";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
 
@@ -32,10 +38,24 @@ const EMPTY_ROLE: RoleFormState = {
   permissions: [],
 };
 
-export default function SuperadminRolesPage() {
+const VALID_SCOPES = new Set<string>(Object.values(RoleScope));
+
+function SuperadminRolesContent() {
   const { authedFetch, hasPermission } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+
+  const rawScope = searchParams.get("scope") ?? "";
+  const scopeFilter = VALID_SCOPES.has(rawScope) ? rawScope : "";
+
+  const updateUrl = (nextScope: string) => {
+    const next = new URLSearchParams();
+    if (nextScope) next.set("scope", nextScope);
+    const qs = next.toString();
+    router.push(qs ? `/superadmin/roles?${qs}` : "/superadmin/roles");
+  };
 
   const canCreate = hasPermission("roles:create");
   const canUpdate = hasPermission("roles:update");
@@ -165,77 +185,178 @@ export default function SuperadminRolesPage() {
     }
   };
 
-  const roles = rolesQuery.data?.data ?? [];
+  const allRoles = useMemo(() => rolesQuery.data?.data ?? [], [rolesQuery.data]);
+  const roles = useMemo(
+    () => (scopeFilter ? allRoles.filter((r) => r.scope === scopeFilter) : allRoles),
+    [allRoles, scopeFilter],
+  );
+
+  const columns: DataTableColumn<RoleDto>[] = [
+    {
+      key: "role",
+      header: "Role",
+      render: (role) => (
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-foreground">{role.name}</span>
+            {role.isSystem ? <Badge variant="info">System</Badge> : null}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {role.slug} · {role.description}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "scope",
+      header: "Scope",
+      render: (role) => (
+        <span className="font-medium text-foreground">{formatRoleScope(role.scope)}</span>
+      ),
+    },
+    {
+      key: "permissions",
+      header: "Permissions",
+      render: (role) => (
+        <span className="text-xs text-muted-foreground">
+          {role.permissions.includes("*")
+            ? "All permissions (*)"
+            : `${role.permissions.length} permissions`}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (role) =>
+        role.isSystem ? (
+          <Badge variant="neutral">Locked</Badge>
+        ) : (
+          <RowActionsMenu
+            menuLabel={`Actions for ${role.name}`}
+            overflowActions={
+              canDelete
+                ? [
+                    {
+                      label: "Delete",
+                      destructive: true,
+                      onClick: () => setDeleteTarget(role),
+                    },
+                  ]
+                : []
+            }
+          >
+            {canUpdate ? (
+              <Button
+                variant="secondary"
+                onClick={() => openEdit(role)}
+                className="min-h-9 rounded-xl px-3 py-1.5 text-xs"
+              >
+                Edit
+              </Button>
+            ) : null}
+          </RowActionsMenu>
+        ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Roles</h1>
-          <p className="text-sm text-muted-foreground">
-            System roles are locked; custom roles can be configured by scope.
-          </p>
-        </div>
-        {canCreate ? <Button onClick={openCreate}>New role</Button> : null}
-      </div>
+      <PageHeader
+        title="Roles"
+        actions={
+          canCreate ? (
+            <Button onClick={openCreate} className="min-h-11 rounded-xl px-4 py-2 text-sm">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New role</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {rolesQuery.isLoading ? (
-        <PageLoader label="Loading roles..." fullScreen={false} />
-      ) : roles.length === 0 ? (
-        <EmptyState title="No roles found" />
-      ) : (
-        <Table>
-          <thead>
-            <tr className="border-b border-border bg-muted text-xs font-semibold uppercase text-muted-foreground">
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Scope</th>
-              <th className="px-4 py-3">Permissions</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {roles.map((role) => (
-              <tr key={role.id}>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{role.name}</span>
-                    {role.isSystem ? <Badge variant="info">System</Badge> : null}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {role.slug} · {role.description}
-                  </p>
-                </td>
-                <td className="px-4 py-3 font-medium">{role.scope}</td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">
-                  {role.permissions.includes("*")
-                    ? "All permissions (*)"
-                    : `${role.permissions.length} permissions`}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-2">
-                    {role.isSystem ? (
-                      <Badge variant="neutral">Locked</Badge>
-                    ) : (
-                      <>
-                        {canUpdate ? (
-                          <Button variant="secondary" onClick={() => openEdit(role)}>
-                            Edit
-                          </Button>
-                        ) : null}
-                        {canDelete ? (
-                          <Button variant="danger" onClick={() => setDeleteTarget(role)}>
-                            Delete
-                          </Button>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+      <FilterBar
+        columns={2}
+        hasActiveFilters={Boolean(scopeFilter)}
+        onClear={() => router.push("/superadmin/roles")}
+      >
+        <Select
+          label="Scope"
+          value={scopeFilter}
+          onChange={(e) => updateUrl(e.target.value)}
+          options={[
+            { value: "", label: "All scopes" },
+            ...Object.values(RoleScope).map((s) => ({
+              value: s,
+              label: formatRoleScope(s),
+            })),
+          ]}
+        />
+      </FilterBar>
+
+      <DataTable
+        items={roles}
+        getKey={(r) => r.id}
+        columns={columns}
+        isLoading={rolesQuery.isLoading}
+        isError={rolesQuery.isError}
+        onRetry={() => void rolesQuery.refetch()}
+        loadingLabel="Loading roles..."
+        errorTitle="Could not load roles."
+        emptyTitle="No roles found"
+        emptyDescription="Try clearing the scope filter or create a custom role."
+        renderMobileCard={(role) => (
+          <Card key={role.id} className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-foreground">{role.name}</p>
+                  {role.isSystem ? <Badge variant="info">System</Badge> : null}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {role.slug} · {role.description}
+                </p>
+              </div>
+              <Badge variant="neutral">{formatRoleScope(role.scope)}</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {role.permissions.includes("*")
+                ? "All permissions (*)"
+                : `${role.permissions.length} permissions`}
+            </p>
+            {role.isSystem ? (
+              <div className="flex justify-end">
+                <Badge variant="neutral">Locked</Badge>
+              </div>
+            ) : (
+              <RowActionsMenu
+                menuLabel={`Actions for ${role.name}`}
+                overflowActions={
+                  canDelete
+                    ? [
+                        {
+                          label: "Delete",
+                          destructive: true,
+                          onClick: () => setDeleteTarget(role),
+                        },
+                      ]
+                    : []
+                }
+              >
+                {canUpdate ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => openEdit(role)}
+                    className="min-h-11 rounded-xl px-3 py-2 text-xs"
+                  >
+                    Edit
+                  </Button>
+                ) : null}
+              </RowActionsMenu>
+            )}
+          </Card>
+        )}
+      />
 
       <Dialog
         open={dialogOpen}
@@ -330,5 +451,13 @@ export default function SuperadminRolesPage() {
         isPending={deleteMutation.isPending}
       />
     </div>
+  );
+}
+
+export default function SuperadminRolesPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading roles..." fullScreen={false} />}>
+      <SuperadminRolesContent />
+    </Suspense>
   );
 }

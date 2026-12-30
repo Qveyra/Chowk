@@ -3,20 +3,23 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { UserStatus, type PermissionDto, type RoleDto, type UserDto } from "@chowk/shared";
 import { Badge, type BadgeVariant } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
+import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
 import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
-import { EmptyState } from "../../../components/ui/empty-state";
+import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
+import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
-import { Pagination } from "../../../components/ui/pagination";
+import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
 import { Select } from "../../../components/ui/select";
-import { Table } from "../../../components/ui/table";
 import { Tabs } from "../../../components/ui/tabs";
 import { Textarea } from "../../../components/ui/textarea";
 import { useToast } from "../../../components/ui/toast";
+import { formatUserStatus } from "../../../lib/admin-formatters";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
@@ -306,32 +309,127 @@ function SuperadminUsersContent() {
   const createScope = cShopId ? "SHOP" : "PLATFORM";
   const scopedRolesForCreate = roles.filter((r) => r.scope === createScope);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+  const hasActiveFilters = Boolean(statusFilter || roleFilter || shopFilter);
+
+  const userColumns: DataTableColumn<UserDto>[] = [
+    {
+      key: "user",
+      header: "User",
+      render: (user) => (
         <div>
-          <h1 className="text-2xl font-bold">Users</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage platform and shop users, roles, permissions, and pending approvals.
+          <p className="font-semibold text-foreground">{user.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {user.email}
+            {user.phone ? ` · ${user.phone}` : ""}
           </p>
         </div>
-        {canCreate ? (
-          <Button
-            onClick={() => {
-              setCErrors({});
-              setCName("");
-              setCEmail("");
-              setCPhone("");
-              setCPassword("");
-              setCShopId("");
-              setCRoleIds([]);
-              setCreateOpen(true);
-            }}
-          >
-            New user
-          </Button>
-        ) : null}
-      </div>
+      ),
+    },
+    {
+      key: "shop",
+      header: "Shop",
+      render: (user) => {
+        const shop = user.shopId ? shopMap.get(user.shopId) : null;
+        return (
+          <span className="text-muted-foreground">
+            {shop ? shop.name.en : user.shopId ? user.shopId : "Platform"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "roles",
+      header: "Roles",
+      render: (user) => (
+        <span className="text-xs text-muted-foreground">
+          {user.roleIds.length > 0
+            ? user.roleIds.map((id) => roleMap.get(id)?.name ?? id).join(", ")
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (user) => (
+        <Badge variant={STATUS_BADGE[user.status]}>{formatUserStatus(user.status)}</Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (user) => (
+        <RowActionsMenu
+          menuLabel={`Actions for ${user.name}`}
+          overflowActions={
+            canDelete
+              ? [
+                  {
+                    label: "Delete",
+                    destructive: true,
+                    onClick: () => setDeleteUser(user),
+                  },
+                ]
+              : []
+          }
+        >
+          {user.status === "PENDING" && canApprove ? (
+            <>
+              <Button
+                onClick={() => openApprove(user)}
+                className="min-h-9 rounded-xl px-3 py-1.5 text-xs"
+              >
+                Approve
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => setRejectUser(user)}
+                className="min-h-9 rounded-xl px-3 py-1.5 text-xs"
+              >
+                Reject
+              </Button>
+            </>
+          ) : null}
+          {canUpdate || canAssignRoles || canAssignPerms ? (
+            <Button
+              variant="secondary"
+              onClick={() => openEdit(user)}
+              className="min-h-9 rounded-xl px-3 py-1.5 text-xs"
+            >
+              Edit
+            </Button>
+          ) : null}
+        </RowActionsMenu>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Users"
+        actions={
+          canCreate ? (
+            <Button
+              onClick={() => {
+                setCErrors({});
+                setCName("");
+                setCEmail("");
+                setCPhone("");
+                setCPassword("");
+                setCShopId("");
+                setCRoleIds([]);
+                setCreateOpen(true);
+              }}
+              className="min-h-11 rounded-xl px-4 py-2 text-sm"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New user</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Tabs
         tabs={[
@@ -344,116 +442,127 @@ function SuperadminUsersContent() {
         }
       />
 
-      <Card>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {tab === "all" ? (
-            <Select
-              label="Status"
-              value={statusFilter}
-              onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
-              options={[
-                { value: "", label: "All statuses" },
-                ...Object.values(UserStatus).map((s) => ({ value: s, label: s })),
-              ]}
-            />
-          ) : null}
+      <FilterBar
+        columns={3}
+        hasActiveFilters={hasActiveFilters}
+        onClear={() => updateUrl({ status: null, role: null, shopId: null, page: 1 })}
+      >
+        {tab === "all" ? (
           <Select
-            label="Role"
-            value={roleFilter}
-            onChange={(e) => updateUrl({ role: e.target.value || null, page: 1 })}
+            label="Status"
+            value={statusFilter}
+            onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
             options={[
-              { value: "", label: "All roles" },
-              ...roles.map((r) => ({ value: r.id, label: r.name })),
+              { value: "", label: "All statuses" },
+              ...Object.values(UserStatus).map((s) => ({
+                value: s,
+                label: formatUserStatus(s),
+              })),
             ]}
           />
-          <Select
-            label="Shop"
-            value={shopFilter}
-            onChange={(e) => updateUrl({ shopId: e.target.value || null, page: 1 })}
-            options={[
-              { value: "", label: "All shops" },
-              ...shops.map((s) => ({ value: s._id, label: s.name.en })),
-            ]}
-          />
-        </div>
-      </Card>
+        ) : null}
+        <Select
+          label="Role"
+          value={roleFilter}
+          onChange={(e) => updateUrl({ role: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All roles" },
+            ...roles.map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
+        <Select
+          label="Shop"
+          value={shopFilter}
+          onChange={(e) => updateUrl({ shopId: e.target.value || null, page: 1 })}
+          options={[
+            { value: "", label: "All shops" },
+            ...shops.map((s) => ({ value: s._id, label: s.name.en })),
+          ]}
+        />
+      </FilterBar>
 
-      {usersQuery.isLoading ? (
-        <PageLoader label="Loading users..." fullScreen={false} />
-      ) : users.length === 0 ? (
-        <EmptyState title="No users found" />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr className="border-b border-border bg-muted text-xs font-semibold uppercase text-muted-foreground">
-                <th className="px-4 py-3">User</th>
-                <th className="px-4 py-3">Shop</th>
-                <th className="px-4 py-3">Roles</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {users.map((user) => {
-                const shop = user.shopId ? shopMap.get(user.shopId) : null;
-                return (
-                  <tr key={user.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold">{user.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {user.email}
-                        {user.phone ? ` · ${user.phone}` : ""}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {shop ? shop.name.en : user.shopId ? user.shopId : "Platform"}
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      {user.roleIds.length > 0
-                        ? user.roleIds.map((id) => roleMap.get(id)?.name ?? id).join(", ")
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={STATUS_BADGE[user.status]}>{user.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
-                        {user.status === "PENDING" && canApprove ? (
-                          <>
-                            <Button onClick={() => openApprove(user)}>Approve</Button>
-                            <Button variant="danger" onClick={() => setRejectUser(user)}>
-                              Reject
-                            </Button>
-                          </>
-                        ) : null}
-                        {canUpdate || canAssignRoles || canAssignPerms ? (
-                          <Button variant="secondary" onClick={() => openEdit(user)}>
-                            Edit
-                          </Button>
-                        ) : null}
-                        {canDelete ? (
-                          <Button variant="danger" onClick={() => setDeleteUser(user)}>
-                            Delete
-                          </Button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-
-          {meta ? (
-            <Pagination
-              page={meta.page}
-              totalPages={meta.totalPages}
-              onPageChange={(nextPage) => updateUrl({ page: nextPage })}
-            />
-          ) : null}
-        </>
-      )}
+      <DataTable
+        items={users}
+        getKey={(u) => u.id}
+        columns={userColumns}
+        isLoading={usersQuery.isLoading}
+        isError={usersQuery.isError}
+        onRetry={() => void usersQuery.refetch()}
+        loadingLabel="Loading users..."
+        errorTitle="Could not load users."
+        emptyTitle="No users found"
+        emptyDescription="Try adjusting your filters or create a user."
+        page={meta?.page}
+        totalPages={meta?.totalPages}
+        onPageChange={(nextPage) => updateUrl({ page: nextPage })}
+        renderMobileCard={(user) => {
+          const shop = user.shopId ? shopMap.get(user.shopId) : null;
+          return (
+            <Card key={user.id} className="space-y-3 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{user.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                    {user.phone ? ` · ${user.phone}` : ""}
+                  </p>
+                </div>
+                <Badge variant={STATUS_BADGE[user.status]}>{formatUserStatus(user.status)}</Badge>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                <span>{shop ? shop.name.en : user.shopId ? user.shopId : "Platform"}</span>
+                {user.roleIds.length > 0 ? (
+                  <>
+                    <span>·</span>
+                    <span>{user.roleIds.map((id) => roleMap.get(id)?.name ?? id).join(", ")}</span>
+                  </>
+                ) : null}
+              </div>
+              <RowActionsMenu
+                menuLabel={`Actions for ${user.name}`}
+                overflowActions={
+                  canDelete
+                    ? [
+                        {
+                          label: "Delete",
+                          destructive: true,
+                          onClick: () => setDeleteUser(user),
+                        },
+                      ]
+                    : []
+                }
+              >
+                {user.status === "PENDING" && canApprove ? (
+                  <>
+                    <Button
+                      onClick={() => openApprove(user)}
+                      className="min-h-11 rounded-xl px-3 py-2 text-xs"
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => setRejectUser(user)}
+                      className="min-h-11 rounded-xl px-3 py-2 text-xs"
+                    >
+                      Reject
+                    </Button>
+                  </>
+                ) : null}
+                {canUpdate || canAssignRoles || canAssignPerms ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => openEdit(user)}
+                    className="min-h-11 rounded-xl px-3 py-2 text-xs"
+                  >
+                    Edit
+                  </Button>
+                ) : null}
+              </RowActionsMenu>
+            </Card>
+          );
+        }}
+      />
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create user">
         <form onSubmit={handleCreateSubmit} className="space-y-4">

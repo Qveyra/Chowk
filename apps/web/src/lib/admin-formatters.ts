@@ -19,8 +19,27 @@ function toTitleCase(raw: string): string {
     .join(" ");
 }
 
+const USER_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: "Active",
+  PENDING: "Pending",
+  DISABLED: "Disabled",
+};
+
+const ROLE_SCOPE_LABELS: Record<string, string> = {
+  PLATFORM: "Platform",
+  SHOP: "Shop",
+};
+
 export function formatShopStatus(status: string): string {
   return SHOP_STATUS_LABELS[status] ?? toTitleCase(status);
+}
+
+export function formatUserStatus(status: string): string {
+  return USER_STATUS_LABELS[status] ?? toTitleCase(status);
+}
+
+export function formatRoleScope(scope: string): string {
+  return ROLE_SCOPE_LABELS[scope] ?? toTitleCase(scope);
 }
 
 export function formatTemplateType(templateType: string): string {

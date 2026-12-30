@@ -9,7 +9,7 @@ import { apiFetch } from "../../lib/api-client";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import { Spinner } from "../../components/ui/spinner";
+import { PageLoader } from "../../components/ui/page-loader";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 import { useAuth } from "../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../lib/error-helpers";
@@ -51,12 +51,14 @@ export default function LoginPage() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-background p-4">
-        <Spinner label="Checking session..." />
-      </main>
-    );
+  if (isLoading || (isAuthenticated && user) || publicSettingsQuery.isLoading) {
+    const label =
+      isAuthenticated && user
+        ? "Redirecting to your workspace..."
+        : isLoading
+          ? "Checking session..."
+          : "Loading sign in...";
+    return <PageLoader label={label} />;
   }
 
   return (

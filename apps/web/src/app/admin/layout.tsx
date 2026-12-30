@@ -33,8 +33,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     ...(templateHas(templateType, "qr") ? [{ href: "/admin/qr", label: "QR Codes" }] : []),
   ];
 
+  const isShopNavLoading = Boolean(
+    isAuthenticated && user?.shopId && hasPermission("shop-profile:read") && shopQuery.isLoading,
+  );
+
   return (
-    <AdminShell area="admin" title="Shop Admin" navItems={navItems}>
+    <AdminShell area="admin" title="Shop Admin" navItems={navItems} isLoading={isShopNavLoading}>
       {children}
     </AdminShell>
   );

@@ -46,6 +46,7 @@ Chowk is a multi-tenant shop site builder. See [README](README.md) and the relev
 
 ## Status log
 
+- Step AUTH-PAGE-LOADING (fast track) — 2026-12-30: Added branded `PageLoader` and route `loading.tsx` files, gated `/login` and `/register` on session check + redirect + public settings before rendering forms, and gated `AdminShell` / `AdminLayout` on shop nav readiness.
 - Step IMAGE-UPLOADS (fast track) — 2026-12-29: Added local-disk `UploadsModule` (`POST /api/v1/uploads/images` with magic-byte validation & 5 MB cap, `GET /api/v1/uploads/:folder/:filename`, `UPLOAD_DIR`/`PUBLIC_API_URL`), `@chowk/shared` upload constants/error codes, and reusable `ImageUploadField` wired into `ShopProfileEditor`, `TemplateSectionsEditor`, `CatalogEditor`, and `/superadmin/ads`.
 - Step TRACKIT-API-INTEGRATION (fast track) — 2026-12-23: Integrated `TrackIt` API via org API keys (`trackitOrgSlug` + encrypted `trackitApiKey` on `Shop`, editable by both superadmin and shop admin in `ShopProfileEditor`), server-side proxy in `TrackingService.publicTrack` keeping customers on Chowk, plus `OrgApiKeyGuard` + `/integrations/v1/orgs/:orgSlug/{lookup,tickets/:code}` in `TrackIt`.
 - Step TRACKING-TEMPLATE (fast track) — 2026-12-23: Rebuilt `TRACKING` template (`/speedy-garage` and `/speedy-garage/track`) with shared header/hero/what-we-do/our-story/footer/sticky bar, inline tracking lookup, 3-step `howTrackingWorksSection` (additive schema + console Sections editor), friendly EN/NE status labels, skeleton loader, retryable error handling, and `speedy-garage` seed data.

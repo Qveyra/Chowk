@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../../lib/auth-context";
 import { Button } from "../ui/button";
-import { Spinner } from "../ui/spinner";
+import { PageLoader } from "../ui/page-loader";
 import { ThemeToggle } from "../ui/theme-toggle";
 
 export interface NavItem {
@@ -18,11 +18,13 @@ export function AdminShell({
   area,
   title,
   navItems,
+  isLoading: contentLoading = false,
   children,
 }: {
   area: "superadmin" | "admin";
   title: string;
   navItems: NavItem[];
+  isLoading?: boolean;
   children: ReactNode;
 }) {
   const { user, isLoading, isAuthenticated, hasPermission, logout } = useAuth();
@@ -47,23 +49,23 @@ export function AdminShell({
     setDrawerOpen(false);
   }, [pathname]);
 
-  if (isLoading || !isAuthenticated || !user) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <Spinner label="Loading workspace..." />
-      </div>
-    );
+  if (isLoading) {
+    return <PageLoader label="Checking session..." />;
+  }
+
+  if (!isAuthenticated || !user) {
+    return <PageLoader label="Redirecting to sign in..." />;
   }
 
   if (
     (area === "superadmin" && user.shopId !== null) ||
     (area === "admin" && user.shopId === null)
   ) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <Spinner label="Redirecting..." />
-      </div>
-    );
+    return <PageLoader label="Redirecting to your workspace..." />;
+  }
+
+  if (contentLoading) {
+    return <PageLoader label="Loading workspace..." />;
   }
 
   const visibleNav = navItems.filter((item) => !item.permission || hasPermission(item.permission));

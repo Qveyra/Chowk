@@ -1,23 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { PublicPlatformSettings } from "@chowk/shared";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import { Spinner } from "../../components/ui/spinner";
+import { PageLoader } from "../../components/ui/page-loader";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 import { Textarea } from "../../components/ui/textarea";
 import { apiFetch } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../lib/error-helpers";
 
 export default function RegisterPage() {
+  const { user, isLoading: authLoading, isAuthenticated } = useAuth();
+  const router = useRouter();
+
   const settingsQuery = useQuery({
     queryKey: ["public", "settings"],
     queryFn: () => apiFetch<PublicPlatformSettings>("settings/public"),
   });
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && user) {
+      router.replace(user.shopId === null ? "/superadmin" : "/admin");
+    }
+  }, [authLoading, isAuthenticated, router, user]);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -63,12 +74,14 @@ export default function RegisterPage() {
     }
   };
 
-  if (settingsQuery.isLoading) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-background p-4">
-        <Spinner label="Loading registration..." />
-      </main>
-    );
+  if (authLoading || (isAuthenticated && user) || settingsQuery.isLoading) {
+    const label =
+      isAuthenticated && user
+        ? "Redirecting to your workspace..."
+        : authLoading
+          ? "Checking session..."
+          : "Loading registration...";
+    return <PageLoader label={label} />;
   }
 
   return (

@@ -6,6 +6,7 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- Branded `PageLoader` component and route-level `loading.tsx` boundaries for `/login`, `/register`, `/admin`, and `/superadmin`, plus pre-render session/redirect/settings guards so `/login`, `/register`, and `AdminShell` complete auth checks and redirects before revealing forms or workspace UI.
 - Local-disk image upload support (`UploadsModule`, `POST /api/v1/uploads/images`, `GET /api/v1/uploads/:folder/:filename`, `UPLOAD_DIR`/`PUBLIC_API_URL`) and reusable `ImageUploadField` wired into shop logo/hero, template sections, catalog items, and superadmin ads.
 - TrackIt API integration for `TRACKING` shops: encrypted per-shop `trackitOrgSlug` and `trackitApiKey` configuration in `/admin` and `/superadmin` (`ShopProfileEditor`), server-side proxy in `TrackingService.publicTrack`, and `TRACKIT_API_URL` / `TRACKIT_ENCRYPTION_KEY` config.
 - Rebuilt `TRACKING` template (`/speedy-garage`, `/speedy-garage/track`) using shared shop components, inline tracking lookup hero, 3-step `howTrackingWorksSection` (with console editor and additive schema), friendly bilingual tracking statuses, skeleton loader, retryable error states, and `speedy-garage` demo seed updates.

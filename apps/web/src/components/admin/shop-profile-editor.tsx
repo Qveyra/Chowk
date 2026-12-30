@@ -132,6 +132,7 @@ export function ShopProfileEditor({
   const activeTab = validTabIds.has(rawTab) ? rawTab : (tabs[0]?.id ?? "basic");
 
   const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [pendingBack, setPendingBack] = useState(false);
   const [sectionsDirty, setSectionsDirty] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -332,6 +333,19 @@ export function ShopProfileEditor({
   useEffect(() => {
     setFieldErrors({});
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!isCurrentTabDirty) return;
+    const currentUrl = window.location.href;
+    window.history.pushState({ dirtyGuard: true }, "", currentUrl);
+    const onPopState = (event: PopStateEvent) => {
+      event.stopImmediatePropagation();
+      window.history.pushState({ dirtyGuard: true }, "", currentUrl);
+      setPendingBack(true);
+    };
+    window.addEventListener("popstate", onPopState, { capture: true });
+    return () => window.removeEventListener("popstate", onPopState, { capture: true });
+  }, [isCurrentTabDirty]);
 
   const saveMutation = useMutation({
     mutationFn: (payload: UpdateShopInput) =>
@@ -1125,6 +1139,21 @@ export function ShopProfileEditor({
         }}
         title="Unsaved changes"
         description="You have unsaved changes on this tab. Discard them and switch tabs?"
+        confirmLabel="Discard changes"
+        confirmVariant="danger"
+      />
+
+      <ConfirmDialog
+        open={pendingBack}
+        onClose={() => setPendingBack(false)}
+        onConfirm={() => {
+          setPendingBack(false);
+          discardCurrentTab();
+          setSectionsDirty(false);
+          requestAnimationFrame(() => window.history.go(-2));
+        }}
+        title="Unsaved changes"
+        description="You have unsaved changes on this tab. Discard them and go back?"
         confirmLabel="Discard changes"
         confirmVariant="danger"
       />

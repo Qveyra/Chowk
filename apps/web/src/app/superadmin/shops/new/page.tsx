@@ -306,24 +306,26 @@ export default function NewShopPage() {
               errorNe={fieldErrors["name.ne"]}
               placeholderEn="e.g. Himalayan Kirana"
             />
-            <Input
-              id="new-shop-slug"
-              label="Slug"
-              required
-              value={slug}
-              onChange={(e) => {
-                const nextSlug = e.target.value;
-                setSlug(nextSlug);
-                setSlugTouched(nextSlug.trim().length > 0);
-              }}
-              placeholder="my-shop"
-              error={fieldErrors.slug ?? liveSlugError}
-              hint={
-                checkingSlug
-                  ? "Checking slug availability..."
-                  : "Auto-generated from shop name. Public URL: /{slug}."
-              }
-            />
+            <div className="sm:[&_label]:flex sm:[&_label]:min-h-[38px] sm:[&_label]:items-center">
+              <Input
+                id="new-shop-slug"
+                label="Slug"
+                required
+                value={slug}
+                onChange={(e) => {
+                  const nextSlug = e.target.value;
+                  setSlug(nextSlug);
+                  setSlugTouched(nextSlug.trim().length > 0);
+                }}
+                placeholder="my-shop"
+                error={fieldErrors.slug ?? liveSlugError}
+                hint={
+                  checkingSlug
+                    ? "Checking slug availability..."
+                    : "Auto-generated from shop name. Public URL: /{slug}."
+                }
+              />
+            </div>
             <Select
               label="Initial status"
               value={status}

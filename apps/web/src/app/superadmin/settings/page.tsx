@@ -3,9 +3,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiErrorDetail, PlatformSettings } from "@chowk/shared";
-import { Button } from "../../../components/ui/button";
-import { Card } from "../../../components/ui/card";
+import { FormSection } from "../../../components/ui/form-section";
+import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
+import { SaveBar } from "../../../components/ui/save-bar";
 import { Switch } from "../../../components/ui/switch";
 import { useToast } from "../../../components/ui/toast";
 import { ApiClientError } from "../../../lib/api-client";
@@ -61,6 +62,23 @@ export default function SuperadminSettingsPage() {
     return <PageLoader label="Loading settings..." fullScreen={false} />;
   }
 
+  const dirty =
+    canUpdate &&
+    Boolean(server) &&
+    (draft.selfRegistration.enabled !== server!.selfRegistration.enabled ||
+      draft.phone.enabled !== server!.phone.enabled ||
+      draft.phone.verificationRequired !== server!.phone.verificationRequired ||
+      draft.sms.enabled !== server!.sms.enabled);
+
+  const smsDisabled = !canUpdate || !draft.phone.enabled;
+  const otpDisabled = !canUpdate || !draft.phone.enabled || !draft.sms.enabled;
+
+  const handleDiscard = () => {
+    if (server) setDraft(server);
+    setValidationDetails([]);
+    setErrorBanner(null);
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!server) return;
@@ -94,20 +112,8 @@ export default function SuperadminSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Platform Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Control registration, phone numbers, and SMS verification switches.
-        </p>
-      </div>
-
-      <div
-        role="note"
-        className="rounded-2xl border border-transparent bg-[var(--status-received-bg)] px-4 py-3 text-sm text-[var(--status-received-fg)]"
-      >
-        SMS notifications require an active <code>SMS_PROVIDER</code> configured on the API server.
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader title="Platform Settings" />
 
       {errorBanner ? (
         <div
@@ -127,68 +133,97 @@ export default function SuperadminSettingsPage() {
         </div>
       ) : null}
 
-      <Card>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-1 border-b border-border pb-4">
-            <Switch
-              checked={draft.selfRegistration.enabled}
-              disabled={!canUpdate}
-              onChange={(enabled) => setDraft({ ...draft, selfRegistration: { enabled } })}
-              label="Allow self-registration (/register)"
-            />
-            <p className="text-xs text-muted-foreground">
-              New accounts start as PENDING and require superadmin approval.
-            </p>
-          </div>
-
-          <div className="space-y-1 border-b border-border pb-4">
-            <Switch
-              checked={draft.phone.enabled}
-              disabled={!canUpdate}
-              onChange={(enabled) => setDraft({ ...draft, phone: { ...draft.phone, enabled } })}
-              label="Enable phone numbers"
-            />
-            <p className="text-xs text-muted-foreground">
-              Allows storing phone numbers and signing in with phone + password.
-            </p>
-          </div>
-
-          <div className="space-y-1 border-b border-border pb-4">
-            <Switch
-              checked={draft.sms.enabled}
-              disabled={!canUpdate}
-              onChange={(enabled) => setDraft({ ...draft, sms: { enabled } })}
-              label="Enable SMS notifications"
-            />
-            <p className="text-xs text-muted-foreground">Requires phone numbers to be enabled.</p>
-          </div>
-
-          <div className="space-y-1">
-            <Switch
-              checked={draft.phone.verificationRequired}
-              disabled={!canUpdate}
-              onChange={(verificationRequired) =>
-                setDraft({
-                  ...draft,
-                  phone: { ...draft.phone, verificationRequired },
-                })
-              }
-              label="Require phone OTP verification"
-            />
-            <p className="text-xs text-muted-foreground">
-              Requires both phone numbers and SMS notifications to be enabled.
-            </p>
-          </div>
-
-          {canUpdate ? (
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={patchMutation.isPending}>
-                {patchMutation.isPending ? "Saving..." : "Save settings"}
-              </Button>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <FormSection
+          title="Registration & sign-in"
+          description="Control self-registration, phone numbers, and SMS verification."
+        >
+          <div className="divide-y divide-border">
+            <div className="space-y-1 pb-4">
+              <Switch
+                checked={draft.selfRegistration.enabled}
+                disabled={!canUpdate}
+                onChange={(enabled) => setDraft({ ...draft, selfRegistration: { enabled } })}
+                label="Allow self-registration (/register)"
+              />
+              <p className="text-xs text-muted-foreground">
+                New accounts start as pending and require superadmin approval.
+              </p>
             </div>
-          ) : null}
-        </form>
-      </Card>
+
+            <div className="space-y-1 py-4">
+              <Switch
+                checked={draft.phone.enabled}
+                disabled={!canUpdate}
+                onChange={(enabled) =>
+                  setDraft({
+                    ...draft,
+                    phone: {
+                      ...draft.phone,
+                      enabled,
+                      verificationRequired: enabled ? draft.phone.verificationRequired : false,
+                    },
+                    sms: { enabled: enabled ? draft.sms.enabled : false },
+                  })
+                }
+                label="Enable phone numbers"
+              />
+              <p className="text-xs text-muted-foreground">
+                Allows storing phone numbers and signing in with phone and password.
+              </p>
+            </div>
+
+            <div className="space-y-1 py-4">
+              <Switch
+                checked={draft.sms.enabled}
+                disabled={smsDisabled}
+                onChange={(enabled) =>
+                  setDraft({
+                    ...draft,
+                    sms: { enabled },
+                    phone: {
+                      ...draft.phone,
+                      verificationRequired: enabled ? draft.phone.verificationRequired : false,
+                    },
+                  })
+                }
+                label="Enable SMS notifications"
+              />
+              <p className="text-xs text-muted-foreground">
+                {!draft.phone.enabled
+                  ? "Disabled: turn on phone numbers first."
+                  : "Requires an SMS provider configured on the server."}
+              </p>
+            </div>
+
+            <div className="space-y-1 pt-4">
+              <Switch
+                checked={draft.phone.verificationRequired}
+                disabled={otpDisabled}
+                onChange={(verificationRequired) =>
+                  setDraft({
+                    ...draft,
+                    phone: { ...draft.phone, verificationRequired },
+                  })
+                }
+                label="Require phone OTP verification"
+              />
+              <p className="text-xs text-muted-foreground">
+                {!draft.phone.enabled || !draft.sms.enabled
+                  ? "Disabled: requires both phone numbers and SMS notifications to be enabled."
+                  : "Users must verify their phone number with a one-time code."}
+              </p>
+            </div>
+          </div>
+        </FormSection>
+
+        <SaveBar
+          dirty={dirty}
+          isPending={patchMutation.isPending}
+          onDiscard={handleDiscard}
+          saveLabel="Save settings"
+        />
+      </form>
     </div>
   );
 }

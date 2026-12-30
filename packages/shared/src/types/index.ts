@@ -79,12 +79,14 @@ export interface PlatformSettings {
   selfRegistration: { enabled: boolean };
   phone: { enabled: boolean; verificationRequired: boolean };
   sms: { enabled: boolean };
+  ads: { enabled: boolean };
 }
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   selfRegistration: { enabled: false },
   phone: { enabled: true, verificationRequired: false },
   sms: { enabled: false },
+  ads: { enabled: true },
 };
 
 export interface PublicPlatformSettings {
@@ -92,6 +94,7 @@ export interface PublicPlatformSettings {
   phoneEnabled: boolean;
   smsEnabled: boolean;
   phoneVerificationRequired: boolean;
+  adsEnabled: boolean;
 }
 
 export function validatePlatformSettings(
@@ -103,6 +106,19 @@ export function validatePlatformSettings(
   const registration = value.selfRegistration;
   const phone = value.phone;
   const sms = value.sms;
+  const ads = value.ads;
+  if (
+    ads !== undefined &&
+    (!ads ||
+      typeof ads !== "object" ||
+      Array.isArray(ads) ||
+      typeof (ads as Record<string, unknown>).enabled !== "boolean")
+  )
+    return {
+      valid: false,
+      reason: "INVALID_ADS",
+      details: [{ field: "ads.enabled", message: "Must be a boolean" }],
+    };
   if (
     !registration ||
     typeof registration !== "object" ||

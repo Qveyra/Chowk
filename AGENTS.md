@@ -46,6 +46,7 @@ Chowk is a multi-tenant shop site builder. See [README](README.md) and the relev
 
 ## Status log
 
+- Step ADS-ON-OFF (fast track) — 2026-12-30: Added global `ads.enabled` flag to `PlatformSettings` (`@chowk/shared`, `SettingsModule`, `AdsService.publicForShop`, `docs/openapi.json`), global switch in `/superadmin/settings`, and inline per-ad On/Off `Switch` + global-off banner in `/superadmin/ads`.
 - Step SHOP-EDITOR-UX (fast track) — 2026-12-30: Fixed `themeColor` tab bleed and `New shop` `name.ne` validation + slug/error mapping; added `PageHeader`, `FormSection`, `LocalizedField`, `SaveBar`, drag-and-drop `ImageUploadField`, slug-typed `ConfirmDialog`, and human-friendly formatters; applied to New shop, Shop details (URL-synced tabs, Sections-only Story/WhatWeDo, Hours, Contact, Links/Images, Catalog bulk preview, Danger zone), and mobile dashboard fixes.
 - Step SUPERADMIN-SHELL-REDESIGN (fast track) — 2026-12-30: Redesigned `SuperadminShell` (grouped icon sidebar, collapsible rail with `localStorage`, sticky 64px navbar with breadcrumbs and `Ctrl+K` `CommandPalette`, slim footer with `package.json` version), URL-synced `/superadmin/shops` & `/superadmin/users` filters, and permission-gated `/superadmin` dashboard with independent loading/error/empty states.
 - Step AUTH-PAGE-LOADING (fast track) — 2026-12-30: Added branded `PageLoader` and route `loading.tsx` files, gated `/login` and `/register` on session check + redirect + public settings before rendering forms, and gated `AdminShell` / `AdminLayout` on shop nav readiness.

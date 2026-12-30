@@ -42,12 +42,19 @@ export class PatchPlatformSettingsDto {
   @ValidateNested()
   @Type(() => ToggleDto)
   sms?: ToggleDto;
+
+  @ApiProperty({ required: false, type: ToggleDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ToggleDto)
+  ads?: ToggleDto;
 }
 
 export class PlatformSettingsResponseDto implements PlatformSettings {
   @ApiProperty({ type: ToggleDto }) selfRegistration!: ToggleDto;
   @ApiProperty({ type: PhoneSettingsDto }) phone!: PhoneSettingsDto;
   @ApiProperty({ type: ToggleDto }) sms!: ToggleDto;
+  @ApiProperty({ type: ToggleDto }) ads!: ToggleDto;
 }
 
 export class PublicSettingsResponseDto implements PublicPlatformSettings {
@@ -55,4 +62,5 @@ export class PublicSettingsResponseDto implements PublicPlatformSettings {
   @ApiProperty() phoneEnabled!: boolean;
   @ApiProperty() smsEnabled!: boolean;
   @ApiProperty() phoneVerificationRequired!: boolean;
+  @ApiProperty() adsEnabled!: boolean;
 }

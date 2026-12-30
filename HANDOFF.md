@@ -25,6 +25,7 @@
 - [x] 7. Settings: use `FormSection` and `SaveBar`. Disable dependent switches with the reason (SMS needs phone numbers, OTP needs both). Move the `SMS_PROVIDER` note next to the SMS switch in plain words.
 - [x] 8. Against the real API, not mocks: clear a Sections body, save, reload the public page. Old text must not return. Also check the Contact map preview actually renders.
 - [x] 9. Replace native `<select>` everywhere with themed Radix `Select` (and `SearchableSelect` for server-searched shop pickers), plus split `test:responsive` per viewport to prevent 60s cumulative timeout.
+- [x] 10. Global `ads.enabled` switch in Platform Settings (`AdsService.publicForShop` returns `[]` when off) + quick per-ad On/Off `Switch` in `/superadmin/ads`.
 
 ## Decisions
 

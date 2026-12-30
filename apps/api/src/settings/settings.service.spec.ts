@@ -9,6 +9,7 @@ describe("mergePlatformSettings", () => {
       selfRegistration: { enabled: true },
       phone: { enabled: true, verificationRequired: false },
       sms: { enabled: false },
+      ads: { enabled: true },
     });
   });
 
@@ -68,6 +69,7 @@ describe("SettingsService", () => {
       phoneEnabled: true,
       smsEnabled: false,
       phoneVerificationRequired: false,
+      adsEnabled: true,
     });
   });
 
@@ -78,6 +80,7 @@ describe("SettingsService", () => {
       selfRegistration: { enabled: true },
       phone: { enabled: false, verificationRequired: false },
       sms: { enabled: false },
+      ads: { enabled: true },
     });
   });
 
@@ -86,6 +89,7 @@ describe("SettingsService", () => {
       selfRegistration: { enabled: false },
       phone: { enabled: true, verificationRequired: false },
       sms: { enabled: false },
+      ads: { enabled: true },
     };
     model.findById.mockReturnValue({ lean: () => ({ exec: async () => before }) });
     model.updateOne.mockReturnValue({ exec: async () => ({ modifiedCount: 1 }) });
@@ -96,6 +100,7 @@ describe("SettingsService", () => {
       selfRegistration: { enabled: true },
       phone: { enabled: true, verificationRequired: false },
       sms: { enabled: false },
+      ads: { enabled: true },
     });
     expect(model.updateOne).toHaveBeenCalledWith(
       { _id: "platform" },
@@ -111,6 +116,7 @@ describe("SettingsService", () => {
             selfRegistration: { enabled: true },
             phone: { enabled: true, verificationRequired: false },
             sms: { enabled: false },
+            ads: { enabled: true },
           },
         },
       }),

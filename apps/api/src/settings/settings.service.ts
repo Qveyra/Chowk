@@ -28,6 +28,7 @@ export function mergePlatformSettings(
         }
       : current.phone,
     sms: patch.sms ? { enabled: patch.sms.enabled ?? current.sms.enabled } : current.sms,
+    ads: patch.ads ? { enabled: patch.ads.enabled ?? current.ads.enabled } : current.ads,
   };
 }
 
@@ -54,6 +55,9 @@ export class SettingsService {
       sms: {
         enabled: current?.sms?.enabled ?? DEFAULT_PLATFORM_SETTINGS.sms.enabled,
       },
+      ads: {
+        enabled: current?.ads?.enabled ?? DEFAULT_PLATFORM_SETTINGS.ads.enabled,
+      },
     };
   }
 
@@ -64,6 +68,7 @@ export class SettingsService {
       phoneEnabled: settings.phone.enabled,
       smsEnabled: settings.sms.enabled,
       phoneVerificationRequired: settings.phone.verificationRequired,
+      adsEnabled: settings.ads.enabled,
     };
   }
 
@@ -91,6 +96,9 @@ export class SettingsService {
     }
     if (dto.sms?.enabled !== undefined) {
       setFields["sms.enabled"] = dto.sms.enabled;
+    }
+    if (dto.ads?.enabled !== undefined) {
+      setFields["ads.enabled"] = dto.ads.enabled;
     }
 
     await this.model.updateOne({ _id: "platform" }, { $set: setFields }, { upsert: true }).exec();

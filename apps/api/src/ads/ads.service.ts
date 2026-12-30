@@ -3,6 +3,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import { PAGINATION, ShopStatus, type PublicAd } from "@chowk/shared";
 import { AppException } from "../common/app-exception";
+import { SettingsService } from "../settings/settings.service";
 import { Shop, type ShopDocument } from "../shops/shop.schema";
 import { Ad, type AdDocument } from "./ad.schema";
 import type { AdListQueryDto, CreateAdDto, UpdateAdDto } from "./dto/ad.dto";
@@ -12,6 +13,7 @@ export class AdsService {
   constructor(
     @InjectModel(Ad.name) private readonly adModel: Model<AdDocument>,
     @InjectModel(Shop.name) private readonly shopModel: Model<ShopDocument>,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async create(dto: CreateAdDto) {
@@ -91,6 +93,11 @@ export class AdsService {
       .lean()
       .exec();
     if (!shop) throw new AppException("SHOP_NOT_FOUND");
+
+    const settings = await this.settingsService.get();
+    if (!settings.ads.enabled) {
+      return [];
+    }
 
     const excludedCategories = Array.from(
       new Set([

@@ -49,3 +49,29 @@ export function formatTemplateType(templateType: string): string {
 export function formatBusinessType(businessType: string): string {
   return toTitleCase(businessType);
 }
+
+const PERMISSION_ACTION_LABELS: Record<string, string> = {
+  read: "View",
+  create: "Create",
+  update: "Edit",
+  delete: "Delete",
+  approve: "Approve",
+  reject: "Reject",
+  "assign-roles": "Assign roles",
+  "assign-permissions": "Assign permissions",
+  bulk: "Bulk manage",
+  manage: "Manage",
+};
+
+export function formatPermissionGroup(resource: string): string {
+  return toTitleCase(resource);
+}
+
+export function formatPermissionLabel(key: string): string {
+  const [resource, action] = key.split(":");
+  if (!action) return toTitleCase(key);
+  const actionLabel = PERMISSION_ACTION_LABELS[action] ?? toTitleCase(action);
+  const resourceLabel = toTitleCase(resource ?? "").toLowerCase();
+  if (action.startsWith("assign-")) return actionLabel;
+  return `${actionLabel} ${resourceLabel}`;
+}

@@ -9,7 +9,7 @@ import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
-import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
+import { ConfirmDialog, FormDialog } from "../../../components/ui/dialog";
 import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
 import { PageHeader } from "../../../components/ui/page-header";
@@ -17,7 +17,11 @@ import { PageLoader } from "../../../components/ui/page-loader";
 import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
 import { Select } from "../../../components/ui/select";
 import { useToast } from "../../../components/ui/toast";
-import { formatRoleScope } from "../../../lib/admin-formatters";
+import {
+  formatPermissionGroup,
+  formatPermissionLabel,
+  formatRoleScope,
+} from "../../../lib/admin-formatters";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
 
@@ -63,6 +67,8 @@ function SuperadminRolesContent() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<RoleFormState>(EMPTY_ROLE);
+  const [initialForm, setInitialForm] = useState<RoleFormState>(EMPTY_ROLE);
+  const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<RoleDto | null>(null);
 
@@ -109,7 +115,7 @@ function SuperadminRolesContent() {
     },
     onError: (err) => {
       setFieldErrors(extractFieldErrors(err));
-      showToast(friendlyErrorMessage(err), "error");
+      setFormError(friendlyErrorMessage(err));
     },
   });
 
@@ -128,21 +134,40 @@ function SuperadminRolesContent() {
 
   const openCreate = () => {
     setFieldErrors({});
+    setFormError(null);
     setForm(EMPTY_ROLE);
+    setInitialForm(EMPTY_ROLE);
     setDialogOpen(true);
   };
 
   const openEdit = (role: RoleDto) => {
     setFieldErrors({});
-    setForm({
+    setFormError(null);
+    const next: RoleFormState = {
       id: role.id,
       name: role.name,
       slug: role.slug,
       description: role.description,
       scope: role.scope,
       permissions: role.permissions,
-    });
+    };
+    setForm(next);
+    setInitialForm(next);
     setDialogOpen(true);
+  };
+
+  const roleDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+
+  const toggleGroupPermissions = (keys: string[], selectAll: boolean) => {
+    setForm((prev) => {
+      const current = new Set(prev.permissions);
+      if (selectAll) {
+        for (const k of keys) current.add(k);
+      } else {
+        for (const k of keys) current.delete(k);
+      }
+      return { ...prev, permissions: [...current] };
+    });
   };
 
   const togglePermission = (key: string) => {
@@ -358,57 +383,76 @@ function SuperadminRolesContent() {
         )}
       />
 
-      <Dialog
+      <FormDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
+        onSubmit={handleSubmit}
         title={form.id ? "Edit role" : "New role"}
+        error={formError}
+        dirty={roleDirty}
+        isPending={saveMutation.isPending}
+        submitLabel="Save role"
+        maxWidth="2xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Name"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              error={fieldErrors.name}
-            />
-            <Input
-              label="Slug"
-              required
-              disabled={Boolean(form.id)}
-              value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
-              error={fieldErrors.slug}
-              placeholder="menu_editor"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
-            label="Description"
+            label="Name"
             required
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            error={fieldErrors.description}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            error={fieldErrors.name}
           />
-          <Select
-            label="Scope"
-            value={form.scope}
-            onChange={(e) =>
-              setForm({ ...form, scope: e.target.value as `${RoleScope}`, permissions: [] })
-            }
-            options={[
-              { value: "SHOP", label: "SHOP" },
-              { value: "PLATFORM", label: "PLATFORM" },
-            ]}
+          <Input
+            label="Slug"
+            required
+            disabled={Boolean(form.id)}
+            value={form.slug}
+            onChange={(e) => setForm({ ...form, slug: e.target.value })}
+            error={fieldErrors.slug}
+            placeholder="menu_editor"
           />
+        </div>
+        <Input
+          label="Description"
+          required
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          error={fieldErrors.description}
+        />
+        <Select
+          label="Scope"
+          value={form.scope}
+          onChange={(e) =>
+            setForm({ ...form, scope: e.target.value as `${RoleScope}`, permissions: [] })
+          }
+          options={[
+            { value: "SHOP", label: "Shop" },
+            { value: "PLATFORM", label: "Platform" },
+          ]}
+        />
 
-          <div className="space-y-3">
-            <p className="text-sm font-semibold">Permissions ({form.scope})</p>
-            <div className="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-border p-3">
-              {groupedPermissions.map(([resource, perms]) => (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-foreground">
+            Permissions ({formatRoleScope(form.scope)})
+          </p>
+          <div className="space-y-3 rounded-xl border border-border p-3">
+            {groupedPermissions.map(([resource, perms]) => {
+              const groupKeys = perms.map((p) => p.key);
+              const allSelected = groupKeys.every((k) => form.permissions.includes(k));
+              return (
                 <div key={resource} className="space-y-1.5">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    {resource}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                      {formatPermissionGroup(resource)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroupPermissions(groupKeys, !allSelected)}
+                      className="inline-flex min-h-8 items-center rounded-lg px-2 text-xs font-semibold text-primary-text hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {allSelected ? "Clear all" : "Select all"}
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {perms.map((perm) => (
                       <label
@@ -421,25 +465,18 @@ function SuperadminRolesContent() {
                           onChange={() => togglePermission(perm.key)}
                           className="h-4 w-4"
                         />
-                        <span className="font-medium">{perm.key}</span>
+                        <span className="font-medium text-foreground">
+                          {formatPermissionLabel(perm.key)}
+                        </span>
                       </label>
                     ))}
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
-
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : "Save role"}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+        </div>
+      </FormDialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

@@ -9,9 +9,10 @@ import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
-import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
+import { ConfirmDialog, FormDialog } from "../../../components/ui/dialog";
 import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
+import { LocalizedField } from "../../../components/ui/localized-field";
 import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
 import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
@@ -102,6 +103,8 @@ function SuperadminAdsContent() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<AdFormState>(EMPTY_AD);
+  const [initialForm, setInitialForm] = useState<AdFormState>(EMPTY_AD);
+  const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<AdDto | null>(null);
 
@@ -137,7 +140,7 @@ function SuperadminAdsContent() {
     },
     onError: (err) => {
       setFieldErrors(extractFieldErrors(err));
-      showToast(friendlyErrorMessage(err), "error");
+      setFormError(friendlyErrorMessage(err));
     },
   });
 
@@ -153,13 +156,16 @@ function SuperadminAdsContent() {
 
   const openCreate = () => {
     setFieldErrors({});
+    setFormError(null);
     setForm(EMPTY_AD);
+    setInitialForm(EMPTY_AD);
     setDialogOpen(true);
   };
 
   const openEdit = (ad: AdDto) => {
     setFieldErrors({});
-    setForm({
+    setFormError(null);
+    const next: AdFormState = {
       _id: ad._id,
       titleEn: ad.title.en ?? "",
       titleNe: ad.title.ne ?? "",
@@ -169,13 +175,24 @@ function SuperadminAdsContent() {
       active: ad.active,
       startsAt: toDateInput(ad.startsAt),
       endsAt: toDateInput(ad.endsAt),
-    });
+    };
+    setForm(next);
+    setInitialForm(next);
     setDialogOpen(true);
   };
+
+  const adDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setFormError(null);
+
+    if (form.startsAt && form.endsAt && form.endsAt < form.startsAt) {
+      setFieldErrors({ endsAt: "End date must not precede start date." });
+      return;
+    }
+
     const title: Record<string, string> = { en: form.titleEn.trim() };
     if (form.titleNe.trim()) title.ne = form.titleNe.trim();
 
@@ -386,79 +403,73 @@ function SuperadminAdsContent() {
         )}
       />
 
-      <Dialog
+      <FormDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
+        onSubmit={handleSubmit}
         title={form._id ? "Edit ad" : "New ad"}
+        error={formError}
+        dirty={adDirty}
+        isPending={saveMutation.isPending}
+        submitLabel="Save ad"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Title (English)"
-              required
-              value={form.titleEn}
-              onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
-              error={fieldErrors["title.en"] ?? fieldErrors.title}
-            />
-            <Input
-              label="Title (Nepali)"
-              value={form.titleNe}
-              onChange={(e) => setForm({ ...form, titleNe: e.target.value })}
-            />
-          </div>
-          <ImageUploadField
-            label="Image URL"
-            value={form.imageUrl}
-            onChange={(url) => setForm({ ...form, imageUrl: url })}
-            error={fieldErrors.imageUrl}
-            previewAlt="Ad preview"
-            previewClassName="aspect-[16/10] w-48"
+        <LocalizedField
+          label="Title"
+          required
+          enValue={form.titleEn}
+          neValue={form.titleNe}
+          onEnChange={(titleEn) => setForm({ ...form, titleEn })}
+          onNeChange={(titleNe) => setForm({ ...form, titleNe })}
+          errorEn={fieldErrors["title.en"] ?? fieldErrors.title}
+          errorNe={fieldErrors["title.ne"]}
+        />
+        <ImageUploadField
+          label="Image URL"
+          value={form.imageUrl}
+          onChange={(url) => setForm({ ...form, imageUrl: url })}
+          error={fieldErrors.imageUrl}
+          previewAlt="Ad preview"
+          previewClassName="aspect-[16/10] w-48"
+        />
+        <Input
+          label="Link URL"
+          type="url"
+          required
+          value={form.linkUrl}
+          onChange={(e) => setForm({ ...form, linkUrl: e.target.value })}
+          error={fieldErrors.linkUrl}
+        />
+        <Select
+          label="Advertiser business type"
+          value={form.advertiserBusinessType}
+          onChange={(e) =>
+            setForm({ ...form, advertiserBusinessType: e.target.value as BusinessType })
+          }
+          options={BUSINESS_TYPES.map((b) => ({ value: b, label: formatBusinessType(b) }))}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input
+            label="Starts at (optional)"
+            type="date"
+            value={form.startsAt}
+            onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
+            error={fieldErrors.startsAt}
           />
           <Input
-            label="Link URL"
-            type="url"
-            required
-            value={form.linkUrl}
-            onChange={(e) => setForm({ ...form, linkUrl: e.target.value })}
-            error={fieldErrors.linkUrl}
+            label="Ends at (optional)"
+            type="date"
+            min={form.startsAt || undefined}
+            value={form.endsAt}
+            onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
+            error={fieldErrors.endsAt}
           />
-          <Select
-            label="Advertiser business type"
-            value={form.advertiserBusinessType}
-            onChange={(e) =>
-              setForm({ ...form, advertiserBusinessType: e.target.value as BusinessType })
-            }
-            options={BUSINESS_TYPES.map((b) => ({ value: b, label: b }))}
-          />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Starts at (optional)"
-              type="date"
-              value={form.startsAt}
-              onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-            />
-            <Input
-              label="Ends at (optional)"
-              type="date"
-              value={form.endsAt}
-              onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-            />
-          </div>
-          <Switch
-            checked={form.active}
-            onChange={(active) => setForm({ ...form, active })}
-            label="Active"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : "Save ad"}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+        </div>
+        <Switch
+          checked={form.active}
+          onChange={(active) => setForm({ ...form, active })}
+          label="Active"
+        />
+      </FormDialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

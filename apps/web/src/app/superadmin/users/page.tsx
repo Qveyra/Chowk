@@ -15,7 +15,7 @@ import { Badge, type BadgeVariant } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { DataTable, type DataTableColumn } from "../../../components/ui/data-table";
-import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
+import { ConfirmDialog, FormDialog } from "../../../components/ui/dialog";
 import { FilterBar } from "../../../components/ui/filter-bar";
 import { Input } from "../../../components/ui/input";
 import { PageHeader } from "../../../components/ui/page-header";
@@ -25,7 +25,11 @@ import { Select } from "../../../components/ui/select";
 import { Tabs } from "../../../components/ui/tabs";
 import { Textarea } from "../../../components/ui/textarea";
 import { useToast } from "../../../components/ui/toast";
-import { formatUserStatus } from "../../../lib/admin-formatters";
+import {
+  formatPermissionGroup,
+  formatPermissionLabel,
+  formatUserStatus,
+} from "../../../lib/admin-formatters";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../lib/error-helpers";
@@ -303,6 +307,19 @@ function SuperadminUsersContent() {
     });
   };
 
+  const createDirty = Boolean(
+    cName.trim() || cEmail.trim() || cPhone.trim() || cPassword || cShopId || cRoleIds.length > 0,
+  );
+  const editDirty = Boolean(
+    editUser &&
+    (eName !== editUser.name ||
+      ePhone !== (editUser.phone ?? "") ||
+      eStatus !== editUser.status ||
+      JSON.stringify(eRoleIds) !== JSON.stringify(editUser.roleIds) ||
+      JSON.stringify(eGrant) !== JSON.stringify(editUser.grantedPermissions) ||
+      JSON.stringify(eDeny) !== JSON.stringify(editUser.deniedPermissions)),
+  );
+
   const users = usersQuery.data?.data ?? [];
   const meta = usersQuery.data?.meta;
 
@@ -311,6 +328,17 @@ function SuperadminUsersContent() {
   const scopedPermsForEdit = allPermissions.filter(
     (p) => p.scope === "BOTH" || p.scope === editScope,
   );
+
+  const groupedPermsForEdit = useMemo(() => {
+    const groups = new Map<string, PermissionDto[]>();
+    for (const perm of scopedPermsForEdit) {
+      const resource = perm.key.split(":")[0] ?? "other";
+      const list = groups.get(resource);
+      if (list) list.push(perm);
+      else groups.set(resource, [perm]);
+    }
+    return [...groups.entries()];
+  }, [scopedPermsForEdit]);
 
   const createScope = cShopId ? "SHOP" : "PLATFORM";
   const scopedRolesForCreate = roles.filter((r) => r.scope === createScope);
@@ -603,63 +631,137 @@ function SuperadminUsersContent() {
         }}
       />
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create user">
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
-          <Input
-            label="Name"
-            required
-            value={cName}
-            onChange={(e) => setCName(e.target.value)}
-            error={cErrors.name}
-          />
-          <Input
-            label="Email"
-            type="email"
-            required
-            value={cEmail}
-            onChange={(e) => setCEmail(e.target.value)}
-            error={cErrors.email}
-          />
-          <Input
-            label="Phone (optional)"
-            value={cPhone}
-            onChange={(e) => setCPhone(e.target.value)}
-            error={cErrors.phone}
-          />
-          <Input
-            label="Password"
-            type="password"
-            required
-            minLength={8}
-            value={cPassword}
-            onChange={(e) => setCPassword(e.target.value)}
-            error={cErrors.password}
-          />
+      <FormDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreateSubmit}
+        title="Create user"
+        dirty={createDirty}
+        isPending={createMutation.isPending}
+        submitLabel="Create user"
+      >
+        <Input
+          label="Name"
+          required
+          value={cName}
+          onChange={(e) => setCName(e.target.value)}
+          error={cErrors.name}
+        />
+        <Input
+          label="Email"
+          type="email"
+          required
+          value={cEmail}
+          onChange={(e) => setCEmail(e.target.value)}
+          error={cErrors.email}
+        />
+        <Input
+          label="Phone (optional)"
+          value={cPhone}
+          onChange={(e) => setCPhone(e.target.value)}
+          error={cErrors.phone}
+        />
+        <Input
+          label="Password"
+          type="password"
+          required
+          minLength={8}
+          value={cPassword}
+          onChange={(e) => setCPassword(e.target.value)}
+          error={cErrors.password}
+        />
+        <Select
+          label="Shop (leave empty for Platform user)"
+          value={cShopId}
+          onChange={(e) => {
+            setCShopId(e.target.value);
+            setCRoleIds([]);
+          }}
+          options={[
+            { value: "", label: "Platform (no shop)" },
+            ...shops.map((s) => ({ value: s._id, label: s.name.en })),
+          ]}
+        />
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-foreground">
+            Roles ({createScope === "SHOP" ? "Shop" : "Platform"})
+          </p>
+          <div className="space-y-1 rounded-xl border border-border p-2">
+            {scopedRolesForCreate.map((r) => (
+              <label
+                key={r.id}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  checked={cRoleIds.includes(r.id)}
+                  onChange={() =>
+                    setCRoleIds((prev) =>
+                      prev.includes(r.id) ? prev.filter((x) => x !== r.id) : [...prev, r.id],
+                    )
+                  }
+                />
+                <span>{r.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </FormDialog>
+
+      <FormDialog
+        open={Boolean(editUser)}
+        onClose={() => setEditUser(null)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          editMutation.mutate();
+        }}
+        title={`Edit ${editUser?.name ?? "user"}`}
+        dirty={editDirty}
+        isPending={editMutation.isPending}
+        submitLabel="Save changes"
+        maxWidth="2xl"
+      >
+        <Input
+          label="Name"
+          required
+          value={eName}
+          onChange={(e) => setEName(e.target.value)}
+          error={eErrors.name}
+        />
+        <Input
+          label="Phone"
+          value={ePhone}
+          onChange={(e) => setEPhone(e.target.value)}
+          error={eErrors.phone}
+        />
+        {editUser?.status !== "PENDING" ? (
           <Select
-            label="Shop (leave empty for Platform user)"
-            value={cShopId}
-            onChange={(e) => {
-              setCShopId(e.target.value);
-              setCRoleIds([]);
-            }}
+            label="Status"
+            value={eStatus}
+            onChange={(e) => setEStatus(e.target.value as `${UserStatus}`)}
             options={[
-              { value: "", label: "Platform (no shop)" },
-              ...shops.map((s) => ({ value: s._id, label: s.name.en })),
+              { value: "ACTIVE", label: "Active" },
+              { value: "DISABLED", label: "Disabled" },
             ]}
           />
+        ) : null}
+
+        {canAssignRoles ? (
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Roles ({createScope})</p>
+            <p className="text-sm font-medium text-foreground">
+              Roles ({editScope === "SHOP" ? "Shop" : "Platform"})
+            </p>
             <div className="space-y-1 rounded-xl border border-border p-2">
-              {scopedRolesForCreate.map((r) => (
+              {scopedRolesForEdit.map((r) => (
                 <label
                   key={r.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
                 >
                   <input
                     type="checkbox"
-                    checked={cRoleIds.includes(r.id)}
+                    checked={eRoleIds.includes(r.id)}
                     onChange={() =>
-                      setCRoleIds((prev) =>
+                      setERoleIds((prev) =>
                         prev.includes(r.id) ? prev.filter((x) => x !== r.id) : [...prev, r.id],
                       )
                     }
@@ -669,204 +771,137 @@ function SuperadminUsersContent() {
               ))}
             </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create user"}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+        ) : null}
 
-      <Dialog
-        open={Boolean(editUser)}
-        onClose={() => setEditUser(null)}
-        title={`Edit ${editUser?.name ?? "user"}`}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            editMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <Input
-            label="Name"
-            required
-            value={eName}
-            onChange={(e) => setEName(e.target.value)}
-            error={eErrors.name}
-          />
-          <Input
-            label="Phone"
-            value={ePhone}
-            onChange={(e) => setEPhone(e.target.value)}
-            error={eErrors.phone}
-          />
-          {editUser?.status !== "PENDING" ? (
-            <Select
-              label="Status"
-              value={eStatus}
-              onChange={(e) => setEStatus(e.target.value as `${UserStatus}`)}
-              options={[
-                { value: "ACTIVE", label: "ACTIVE" },
-                { value: "DISABLED", label: "DISABLED" },
-              ]}
-            />
-          ) : null}
-
-          {canAssignRoles ? (
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">Roles ({editScope})</p>
-              <div className="space-y-1 rounded-xl border border-border p-2">
-                {scopedRolesForEdit.map((r) => (
-                  <label
-                    key={r.id}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={eRoleIds.includes(r.id)}
-                      onChange={() =>
-                        setERoleIds((prev) =>
-                          prev.includes(r.id) ? prev.filter((x) => x !== r.id) : [...prev, r.id],
-                        )
-                      }
-                    />
-                    <span>{r.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {canAssignPerms ? (
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Direct permissions ({editScope})</p>
-              <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border p-2 text-xs">
-                {scopedPermsForEdit.map((p) => {
-                  const state = eGrant.includes(p.key)
-                    ? "grant"
-                    : eDeny.includes(p.key)
-                      ? "deny"
-                      : "inherit";
-                  return (
-                    <div
-                      key={p.key}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded px-2 py-1 hover:bg-muted"
-                    >
-                      <span className="font-medium">{p.key}</span>
-                      <select
-                        aria-label={`Override ${p.key}`}
-                        value={state}
-                        onChange={(ev) => {
-                          const v = ev.target.value;
-                          setEGrant((prev) =>
-                            v === "grant"
-                              ? [...prev.filter((x) => x !== p.key), p.key]
-                              : prev.filter((x) => x !== p.key),
-                          );
-                          setEDeny((prev) =>
-                            v === "deny"
-                              ? [...prev.filter((x) => x !== p.key), p.key]
-                              : prev.filter((x) => x !== p.key),
-                          );
+        {canAssignPerms ? (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">
+              Direct permissions ({editScope === "SHOP" ? "Shop" : "Platform"})
+            </p>
+            <div className="space-y-3 rounded-xl border border-border p-3 text-xs">
+              {groupedPermsForEdit.map(([resource, perms]) => {
+                const groupKeys = perms.map((p) => p.key);
+                const allGranted = groupKeys.every((k) => eGrant.includes(k));
+                return (
+                  <div key={resource} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                        {formatPermissionGroup(resource)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (allGranted) {
+                            setEGrant((prev) => prev.filter((k) => !groupKeys.includes(k)));
+                          } else {
+                            setEGrant((prev) => [...new Set([...prev, ...groupKeys])]);
+                            setEDeny((prev) => prev.filter((k) => !groupKeys.includes(k)));
+                          }
                         }}
-                        className="min-h-8 rounded border border-border bg-card px-2 py-1"
+                        className="inline-flex min-h-8 items-center rounded-lg px-2 text-xs font-semibold text-primary-text hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <option value="inherit">Inherit</option>
-                        <option value="grant">Grant</option>
-                        <option value="deny">Deny</option>
-                      </select>
+                        {allGranted ? "Inherit all" : "Select all"}
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="space-y-1">
+                      {perms.map((p) => {
+                        const state = eGrant.includes(p.key)
+                          ? "grant"
+                          : eDeny.includes(p.key)
+                            ? "deny"
+                            : "inherit";
+                        return (
+                          <div
+                            key={p.key}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-muted"
+                          >
+                            <span className="font-medium text-foreground">
+                              {formatPermissionLabel(p.key)}
+                            </span>
+                            <select
+                              aria-label={`Override ${formatPermissionLabel(p.key)}`}
+                              value={state}
+                              onChange={(ev) => {
+                                const v = ev.target.value;
+                                setEGrant((prev) =>
+                                  v === "grant"
+                                    ? [...prev.filter((x) => x !== p.key), p.key]
+                                    : prev.filter((x) => x !== p.key),
+                                );
+                                setEDeny((prev) =>
+                                  v === "deny"
+                                    ? [...prev.filter((x) => x !== p.key), p.key]
+                                    : prev.filter((x) => x !== p.key),
+                                );
+                              }}
+                              className="min-h-8 rounded-lg border border-border bg-card px-2 py-1 text-foreground"
+                            >
+                              <option value="inherit">Inherit</option>
+                              <option value="grant">Grant</option>
+                              <option value="deny">Deny</option>
+                            </select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ) : null}
-
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setEditUser(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={editMutation.isPending}>
-              {editMutation.isPending ? "Saving..." : "Save changes"}
-            </Button>
           </div>
-        </form>
-      </Dialog>
+        ) : null}
+      </FormDialog>
 
-      <Dialog
+      <FormDialog
         open={Boolean(approveUser)}
         onClose={() => setApproveUser(null)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          approveMutation.mutate();
+        }}
         title={`Approve ${approveUser?.name ?? ""}`}
+        dirty={Boolean(approveUser)}
+        isPending={approveMutation.isPending}
+        submitLabel="Approve user"
+        submitDisabled={!approveShopId || !approveRoleId}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            approveMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <Select
-            label="Assign shop"
-            required
-            value={approveShopId}
-            onChange={(e) => setApproveShopId(e.target.value)}
-            options={shops.map((s) => ({ value: s._id, label: `${s.name.en} (/${s.slug})` }))}
-          />
-          <Select
-            label="Assign role"
-            required
-            value={approveRoleId}
-            onChange={(e) => setApproveRoleId(e.target.value)}
-            options={roles
-              .filter((r) => r.scope === "SHOP")
-              .map((r) => ({ value: r.id, label: r.name }))}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setApproveUser(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={approveMutation.isPending || !approveShopId || !approveRoleId}
-            >
-              {approveMutation.isPending ? "Approving..." : "Approve user"}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+        <Select
+          label="Assign shop"
+          required
+          value={approveShopId}
+          onChange={(e) => setApproveShopId(e.target.value)}
+          options={shops.map((s) => ({ value: s._id, label: `${s.name.en} (/${s.slug})` }))}
+        />
+        <Select
+          label="Assign role"
+          required
+          value={approveRoleId}
+          onChange={(e) => setApproveRoleId(e.target.value)}
+          options={roles
+            .filter((r) => r.scope === "SHOP")
+            .map((r) => ({ value: r.id, label: r.name }))}
+        />
+      </FormDialog>
 
-      <Dialog
+      <FormDialog
         open={Boolean(rejectUser)}
         onClose={() => setRejectUser(null)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          rejectMutation.mutate();
+        }}
         title={`Reject ${rejectUser?.name ?? ""}`}
+        dirty={Boolean(rejectReason.trim())}
+        isPending={rejectMutation.isPending}
+        submitLabel="Reject user"
+        submitVariant="danger"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            rejectMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <Textarea
-            label="Reason (optional)"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRejectUser(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="danger" disabled={rejectMutation.isPending}>
-              {rejectMutation.isPending ? "Rejecting..." : "Reject user"}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+        <Textarea
+          label="Reason (optional)"
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+        />
+      </FormDialog>
 
       <ConfirmDialog
         open={Boolean(deleteUser)}

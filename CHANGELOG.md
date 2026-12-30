@@ -6,6 +6,8 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- In-place category filtering on public shop home pages (`HomeCatalogBrowser`) so clicking category pills filters items without redirecting away from `/{slug}`.
+
 - Overhauled Catalog UI (`CatalogEditor` with compact category rows, optimistic reorder with rollback, `DataTable`/`FilterBar` paginated items, `FormDialog` item modal with `Rs.` price, chip tags, and compact `ImageUploadField`) and added instant click feedback + double-action guards across shared UI components (`Button`, `ConfirmDialog`, `FormDialog`, `RowActionsMenu`, `NavigationProgress`, 200ms delayed `PageLoader`).
 - Upgraded New shop and Shop details UX with shared `PageHeader`, `FormSection`, `LocalizedField`, sticky `SaveBar`, drag-and-drop `ImageUploadField`, slug-confirmed `ConfirmDialog`, URL-synced tabs, collapsible `TemplateSectionsEditor` with icon picker and legacy body prefill, compact `Hours` with overnight support and copy-to-all, grouped `Social & Images`, bulk-preview `CatalogEditor`, and human-friendly status/category labels.
 - Redesigned superadmin shell (`SuperadminShell`, `CommandPalette` with `Ctrl+K`/debounced/abortable shop search, collapsible icon sidebar with `localStorage` persistence, sticky 64px navbar with breadcrumbs, slim footer with `package.json` version and non-prod env badge), URL-synced filters on `/superadmin/shops` and `/superadmin/users`, and permission-gated `/superadmin` dashboard with independent stat cards, recent shops table, needs attention panel, and quick actions.

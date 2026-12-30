@@ -46,6 +46,8 @@ Chowk is a multi-tenant shop site builder. See [README](README.md) and the relev
 
 ## Status log
 
+- Step HOME-CATEGORY-FILTER (fast track) — 2026-12-30: Replaced redirecting `CategoryShortcuts` links on `ShopHome` (`GENERAL` and `MENU_QR`) with client-side `HomeCatalogBrowser` so category pills filter items in place without navigating to `/[slug]/catalog`.
+
 - Step CATALOG-AND-FEEDBACK (fast track) — 2026-12-30: Standardized `Button` size/radius scale + loading/ref-guard, added promise guards to `ConfirmDialog`/`FormDialog`/`RowActionsMenu`, `NavigationProgress` bar, 200ms delayed `PageLoader`, and rebuilt `CatalogEditor` (compact category rows with optimistic reorder + overflow menu, `DataTable`/`FilterBar` paginated items, `FormDialog` item modal with `Rs.` price, chip tags, and compact `ImageUploadField`).
 - Step ADS-ON-OFF (fast track) — 2026-12-30: Added global `ads.enabled` flag to `PlatformSettings` (`@chowk/shared`, `SettingsModule`, `AdsService.publicForShop`, `docs/openapi.json`), global switch in `/superadmin/settings`, and inline per-ad On/Off `Switch` + global-off banner in `/superadmin/ads`.
 - Step SHOP-EDITOR-UX (fast track) — 2026-12-30: Fixed `themeColor` tab bleed and `New shop` `name.ne` validation + slug/error mapping; added `PageHeader`, `FormSection`, `LocalizedField`, `SaveBar`, drag-and-drop `ImageUploadField`, slug-typed `ConfirmDialog`, and human-friendly formatters; applied to New shop, Shop details (URL-synced tabs, Sections-only Story/WhatWeDo, Hours, Contact, Links/Images, Catalog bulk preview, Danger zone), and mobile dashboard fixes.

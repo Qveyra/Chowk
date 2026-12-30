@@ -53,6 +53,76 @@ const EMPTY_ITEM_FORM: ItemFormState = {
   tags: "",
 };
 
+function parseBulkCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+interface ParsedBulkRow {
+  lineNumber: number;
+  nameEn: string;
+  price?: number;
+  categoryName: string;
+  error?: string;
+}
+
+function parseBulkLines(rawText: string): ParsedBulkRow[] {
+  const rawLines = rawText.split(/\r?\n/);
+  const rows: ParsedBulkRow[] = [];
+  rawLines.forEach((raw, idx) => {
+    const line = raw.trim();
+    if (!line) return;
+    const parts = parseBulkCsvLine(line);
+    const nameEn = parts[0] ?? "";
+    if (!nameEn) {
+      rows.push({
+        lineNumber: idx + 1,
+        nameEn: "",
+        categoryName: "",
+        error: "Item name is required.",
+      });
+      return;
+    }
+    const priceRaw = parts[1] ?? "";
+    const price = priceRaw ? Number(priceRaw) : undefined;
+    if (priceRaw && (Number.isNaN(price) || (price as number) < 0)) {
+      rows.push({
+        lineNumber: idx + 1,
+        nameEn,
+        categoryName: parts[2] ?? "",
+        error: `Invalid price "${priceRaw}".`,
+      });
+      return;
+    }
+    rows.push({
+      lineNumber: idx + 1,
+      nameEn,
+      price,
+      categoryName: parts[2] ?? "",
+    });
+  });
+  return rows;
+}
+
 export function CatalogEditor({ shopId }: { shopId: string }) {
   const { authedFetch, hasPermission } = useAuth();
   const queryClient = useQueryClient();
@@ -206,15 +276,20 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
     onError: (err) => showToast(friendlyErrorMessage(err), "error"),
   });
 
+  const bulkPreviewRows = useMemo(() => parseBulkLines(bulkText), [bulkText]);
+  const bulkHasErrors =
+    bulkPreviewRows.some((r) => Boolean(r.error)) ||
+    bulkPreviewRows.length > SHOP_LIMITS.BULK_CREATE;
+
   const bulkMutation = useMutation({
-    mutationFn: async (rawText: string) => {
-      const lines = rawText
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-      if (lines.length === 0) throw new Error("Enter at least one line.");
-      if (lines.length > SHOP_LIMITS.BULK_CREATE) {
+    mutationFn: async (rows: ParsedBulkRow[]) => {
+      if (rows.length === 0) throw new Error("Enter at least one line.");
+      if (rows.length > SHOP_LIMITS.BULK_CREATE) {
         throw new Error(`Maximum ${SHOP_LIMITS.BULK_CREATE} items per bulk upload.`);
+      }
+      const firstErr = rows.find((r) => r.error);
+      if (firstErr) {
+        throw new Error(`Line ${firstErr.lineNumber}: ${firstErr.error}`);
       }
 
       const existingByName = new Map<string, string>();
@@ -222,22 +297,9 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
         if (cat.name.en) existingByName.set(cat.name.en.trim().toLowerCase(), cat._id);
       }
 
-      const parsed = lines.map((line, index) => {
-        const parts = line.split(",").map((p) => p.trim());
-        const nameEn = parts[0];
-        if (!nameEn) throw new Error(`Line ${index + 1}: item name is required.`);
-        const priceRaw = parts[1];
-        const price = priceRaw ? Number(priceRaw) : undefined;
-        if (priceRaw && (Number.isNaN(price) || (price as number) < 0)) {
-          throw new Error(`Line ${index + 1}: invalid price "${priceRaw}".`);
-        }
-        const categoryName = parts[2] || "";
-        return { nameEn, price, categoryName };
-      });
-
       const missingCatNames = [
         ...new Set(
-          parsed
+          rows
             .map((p) => p.categoryName)
             .filter((name) => name && !existingByName.has(name.toLowerCase())),
         ),
@@ -252,7 +314,7 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
         existingByName.set(catName.toLowerCase(), created.data._id);
       }
 
-      const payload: CatalogItemInput[] = parsed.map((entry, idx) => ({
+      const payload: CatalogItemInput[] = rows.map((entry, idx) => ({
         name: { en: entry.nameEn, ne: entry.nameEn },
         ...(entry.price !== undefined ? { price: entry.price } : {}),
         ...(entry.categoryName
@@ -384,22 +446,30 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
               };
               addCatMutation.mutate({ name, sortOrder: categories.length });
             }}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end"
+            className="flex flex-col gap-3 sm:flex-row sm:items-end"
           >
-            <Input
-              label="Category name (English)"
-              required
-              value={newCatEn}
-              onChange={(e) => setNewCatEn(e.target.value)}
-              placeholder="e.g. Momo"
-            />
-            <Input
-              label="Category name (Nepali)"
-              value={newCatNe}
-              onChange={(e) => setNewCatNe(e.target.value)}
-              placeholder="मोमो"
-            />
-            <Button type="submit" disabled={addCatMutation.isPending}>
+            <div className="min-w-0 flex-1">
+              <Input
+                label="Category name (English)"
+                required
+                value={newCatEn}
+                onChange={(e) => setNewCatEn(e.target.value)}
+                placeholder="e.g. Momo"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <Input
+                label="Category name (Nepali)"
+                value={newCatNe}
+                onChange={(e) => setNewCatNe(e.target.value)}
+                placeholder="मोमो"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={addCatMutation.isPending}
+              className="min-h-11 shrink-0 rounded-xl px-4 py-2 text-sm"
+            >
               Add category
             </Button>
           </form>
@@ -480,43 +550,45 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input
-            label="Search items"
-            value={searchQ}
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Item name"
-          />
-          <Select
-            label="Category"
-            value={filterCat}
-            onChange={(e) => setFilterCat(e.target.value)}
-            options={[
-              { value: "", label: "All categories" },
-              { value: "uncategorized", label: "Uncategorized" },
-              ...categories.map((c) => ({ value: c._id, label: c.name.en })),
-            ]}
-          />
-          <Select
-            label="Availability"
-            value={filterAvail}
-            onChange={(e) => setFilterAvail(e.target.value)}
-            options={[
-              { value: "", label: "All" },
-              { value: "true", label: "Available" },
-              { value: "false", label: "Hidden" },
-            ]}
-          />
-          <Select
-            label="Featured"
-            value={filterFeatured}
-            onChange={(e) => setFilterFeatured(e.target.value)}
-            options={[
-              { value: "", label: "All" },
-              { value: "true", label: "Featured only" },
-            ]}
-          />
-        </div>
+        {(itemsQuery.data?.data?.length ?? 0) > 0 ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Input
+              label="Search items"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Item name"
+            />
+            <Select
+              label="Category"
+              value={filterCat}
+              onChange={(e) => setFilterCat(e.target.value)}
+              options={[
+                { value: "", label: "All categories" },
+                { value: "uncategorized", label: "Uncategorized" },
+                ...categories.map((c) => ({ value: c._id, label: c.name.en })),
+              ]}
+            />
+            <Select
+              label="Availability"
+              value={filterAvail}
+              onChange={(e) => setFilterAvail(e.target.value)}
+              options={[
+                { value: "", label: "All" },
+                { value: "true", label: "Available" },
+                { value: "false", label: "Hidden" },
+              ]}
+            />
+            <Select
+              label="Featured"
+              value={filterFeatured}
+              onChange={(e) => setFilterFeatured(e.target.value)}
+              options={[
+                { value: "", label: "All" },
+                { value: "true", label: "Featured only" },
+              ]}
+            />
+          </div>
+        ) : null}
 
         {itemsQuery.isLoading ? (
           <Spinner label="Loading items..." />
@@ -748,7 +820,7 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
           onSubmit={(e) => {
             e.preventDefault();
             setBulkError(null);
-            bulkMutation.mutate(bulkText);
+            bulkMutation.mutate(bulkPreviewRows);
           }}
           className="space-y-4"
         >
@@ -762,17 +834,75 @@ export function CatalogEditor({ shopId }: { shopId: string }) {
           ) : null}
           <Textarea
             label="Items (one per line: Name, price, category)"
-            rows={8}
+            rows={6}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
-            placeholder={"Chicken Momo, 350, Momo\nMasala Tea, 80, Drinks"}
-            hint={`Up to ${SHOP_LIMITS.BULK_CREATE} lines. Missing categories are created automatically.`}
+            placeholder={'"Masala Tea, Large", 80, Drinks\nChicken Momo, 350, Momo'}
+            hint={`Up to ${SHOP_LIMITS.BULK_CREATE} lines. Wrap names with commas in quotes. Missing categories are created automatically.`}
           />
+
+          {bulkPreviewRows.length > 0 ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Preview ({bulkPreviewRows.length} lines)</span>
+                {bulkPreviewRows.length > SHOP_LIMITS.BULK_CREATE ? (
+                  <span className="font-medium text-destructive">
+                    Exceeds {SHOP_LIMITS.BULK_CREATE} line limit
+                  </span>
+                ) : null}
+              </div>
+              <div className="max-h-48 overflow-auto rounded-xl border border-border">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-muted text-muted-foreground">
+                      <th className="px-2.5 py-2">#</th>
+                      <th className="px-2.5 py-2">Name</th>
+                      <th className="px-2.5 py-2">Price</th>
+                      <th className="px-2.5 py-2">Category</th>
+                      <th className="px-2.5 py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {bulkPreviewRows.map((row) => (
+                      <tr key={row.lineNumber} className={row.error ? "bg-destructive/5" : ""}>
+                        <td className="px-2.5 py-1.5 text-muted-foreground">{row.lineNumber}</td>
+                        <td className="px-2.5 py-1.5 font-medium text-foreground">
+                          {row.nameEn || "—"}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-muted-foreground">
+                          {row.price !== undefined ? row.price : "—"}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-muted-foreground">
+                          {row.categoryName || "—"}
+                        </td>
+                        <td className="px-2.5 py-1.5">
+                          {row.error ? (
+                            <span className="font-medium text-destructive">{row.error}</span>
+                          ) : (
+                            <span className="text-success">Ready</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setBulkOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => setBulkOpen(false)}
+              className="min-h-11 rounded-xl px-4 py-2 text-sm"
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={bulkMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={bulkMutation.isPending || bulkPreviewRows.length === 0 || bulkHasErrors}
+              className="min-h-11 rounded-xl px-4 py-2 text-sm"
+            >
               {bulkMutation.isPending ? "Uploading..." : "Add items"}
             </Button>
           </div>

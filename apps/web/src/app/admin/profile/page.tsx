@@ -1,8 +1,10 @@
 "use client";
 
+import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ShopProfileEditor } from "../../../components/admin/shop-profile-editor";
 import { EmptyState } from "../../../components/ui/empty-state";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Spinner } from "../../../components/ui/spinner";
 import type { ShopRecord } from "../../../lib/admin-types";
 import { useAuth } from "../../../lib/auth-context";
@@ -33,7 +35,9 @@ export default function AdminProfilePage() {
           Update public text, contact details, opening hours, and images.
         </p>
       </div>
-      <ShopProfileEditor shop={shop} mode="admin" />
+      <Suspense fallback={<PageLoader label="Loading editor..." fullScreen={false} />}>
+        <ShopProfileEditor shop={shop} mode="admin" />
+      </Suspense>
     </div>
   );
 }

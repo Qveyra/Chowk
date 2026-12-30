@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   BUSINESS_TYPES,
@@ -12,18 +12,27 @@ import {
   validateSlug,
   type BusinessType,
 } from "@chowk/shared";
+import { Copy } from "lucide-react";
+import {
+  formatBusinessType,
+  formatShopStatus,
+  formatTemplateType,
+} from "../../lib/admin-formatters";
 import type { ShopHoursItem, ShopRecord, UpdateShopInput } from "../../lib/admin-types";
 import { useAuth } from "../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../lib/error-helpers";
-import { extractCoordsFromMapUrl, googleMapsEmbedSrc, websiteHref } from "../../lib/shop-helpers";
+import { extractCoordsFromMapUrl, googleMapsEmbedSrc } from "../../lib/shop-helpers";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { ConfirmDialog } from "../ui/dialog";
+import { FormSection } from "../ui/form-section";
 import { Input } from "../ui/input";
+import { LocalizedField } from "../ui/localized-field";
+import { SaveBar } from "../ui/save-bar";
 import { Select } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { Tabs, type TabItem } from "../ui/tabs";
-import { Textarea } from "../ui/textarea";
 import { useToast } from "../ui/toast";
 import { BrandColorPicker } from "./brand-color-picker";
 import { CatalogEditor } from "./catalog-editor";
@@ -34,6 +43,7 @@ import { TrackingManager } from "./tracking-manager";
 import { TrackingWorkflowEditor } from "./tracking-workflow-editor";
 
 const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function normalizeHours(hours?: ShopHoursItem[]): ShopHoursItem[] {
   return [0, 1, 2, 3, 4, 5, 6].map((day) => {
@@ -54,6 +64,20 @@ function i18nPair(en: string, ne: string): Record<string, string> | undefined {
   return { en: enTrim, ne: neTrim };
 }
 
+function isValidHttpUrlClient(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isValidPhoneClient(value: string): boolean {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
+
 export function ShopProfileEditor({
   shop,
   mode,
@@ -64,41 +88,51 @@ export function ShopProfileEditor({
   const { authedFetch, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
 
-  const tabs: TabItem[] =
-    mode === "superadmin"
-      ? [
-          { id: "basic", label: "Basic" },
-          { id: "content", label: "Content" },
-          { id: "sections", label: "Sections" },
-          { id: "contact", label: "Contact & Location" },
-          { id: "hours", label: "Hours" },
-          { id: "social", label: "Social & Images" },
-          ...(templateHas(shop.templateType, "catalog")
-            ? [{ id: "catalog", label: "Catalog" }]
-            : []),
-          ...(templateHas(shop.templateType, "tracking")
-            ? [
-                { id: "tracking", label: "Tracking" },
-                { id: "trackit", label: "TrackIt" },
-              ]
-            : []),
-          ...(templateHas(shop.templateType, "qr") ? [{ id: "qr", label: "QR Codes" }] : []),
-          { id: "danger", label: "Danger zone" },
-        ]
-      : [
-          { id: "content", label: "Content" },
-          { id: "sections", label: "Sections" },
-          { id: "contact", label: "Contact & Location" },
-          { id: "hours", label: "Hours" },
-          { id: "social", label: "Social & Images" },
-          ...(templateHas(shop.templateType, "tracking")
-            ? [{ id: "trackit", label: "TrackIt" }]
-            : []),
-        ];
+  const tabs: TabItem[] = useMemo(
+    () =>
+      mode === "superadmin"
+        ? [
+            { id: "basic", label: "Basic" },
+            { id: "content", label: "Content" },
+            { id: "sections", label: "Sections" },
+            { id: "contact", label: "Contact & Location" },
+            { id: "hours", label: "Hours" },
+            { id: "social", label: "Social & Images" },
+            ...(templateHas(shop.templateType, "catalog")
+              ? [{ id: "catalog", label: "Catalog" }]
+              : []),
+            ...(templateHas(shop.templateType, "tracking")
+              ? [
+                  { id: "tracking", label: "Tracking" },
+                  { id: "trackit", label: "TrackIt" },
+                ]
+              : []),
+            ...(templateHas(shop.templateType, "qr") ? [{ id: "qr", label: "QR Codes" }] : []),
+            { id: "danger", label: "Danger zone" },
+          ]
+        : [
+            { id: "content", label: "Content" },
+            { id: "sections", label: "Sections" },
+            { id: "contact", label: "Contact & Location" },
+            { id: "hours", label: "Hours" },
+            { id: "social", label: "Social & Images" },
+            ...(templateHas(shop.templateType, "tracking")
+              ? [{ id: "trackit", label: "TrackIt" }]
+              : []),
+          ],
+    [mode, shop.templateType],
+  );
 
-  const [activeTab, setActiveTab] = useState(tabs[0].id);
+  const validTabIds = useMemo(() => new Set(tabs.map((t) => t.id)), [tabs]);
+  const rawTab = searchParams.get("tab") ?? "";
+  const activeTab = validTabIds.has(rawTab) ? rawTab : (tabs[0]?.id ?? "basic");
+
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [sectionsDirty, setSectionsDirty] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Basic
@@ -109,8 +143,9 @@ export function ShopProfileEditor({
   const [status, setStatus] = useState<`${ShopStatus}`>(shop.status);
   const [defaultLanguage, setDefaultLanguage] = useState(shop.defaultLanguage || "en");
   const [enableNepali, setEnableNepali] = useState(shop.enabledLanguages.includes("ne"));
+  const [themeColor, setThemeColor] = useState(shop.themeColor ?? "");
 
-  // Content
+  // Content (no whatWeDo / story — Sections is the only editor)
   const [nameEn, setNameEn] = useState(shop.name.en ?? "");
   const [nameNe, setNameNe] = useState(shop.name.ne ?? "");
   const [shortEn, setShortEn] = useState(shop.shortDescription?.en ?? "");
@@ -119,10 +154,6 @@ export function ShopProfileEditor({
   const [welcomeNe, setWelcomeNe] = useState(shop.welcome?.ne ?? "");
   const [aboutEn, setAboutEn] = useState(shop.about?.en ?? "");
   const [aboutNe, setAboutNe] = useState(shop.about?.ne ?? "");
-  const [whatEn, setWhatEn] = useState(shop.whatWeDo?.en ?? "");
-  const [whatNe, setWhatNe] = useState(shop.whatWeDo?.ne ?? "");
-  const [storyEn, setStoryEn] = useState(shop.story?.en ?? "");
-  const [storyNe, setStoryNe] = useState(shop.story?.ne ?? "");
 
   // Contact & Location
   const [phone, setPhone] = useState(shop.contact?.phone ?? "");
@@ -143,7 +174,6 @@ export function ShopProfileEditor({
   const [googleReviewUrl, setGoogleReviewUrl] = useState(shop.googleReviewUrl ?? "");
   const [logoUrl, setLogoUrl] = useState(shop.logoUrl ?? "");
   const [heroImageUrl, setHeroImageUrl] = useState(shop.heroImageUrl ?? "");
-  const [themeColor, setThemeColor] = useState(shop.themeColor ?? "");
 
   // TrackIt integration
   const [trackitOrgSlug, setTrackitOrgSlug] = useState(shop.trackitOrgSlug ?? "");
@@ -151,11 +181,157 @@ export function ShopProfileEditor({
 
   // Danger zone
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [confirmReactivate, setConfirmReactivate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const patchEndpoint = mode === "superadmin" ? `shops/${shop._id}` : "shop";
   const canEditProfile =
     mode === "superadmin" ? hasPermission("shops:update") : hasPermission("shop-profile:update");
+
+  // Reset helpers
+  const resetBasic = () => {
+    setSlug(shop.slug);
+    setBusinessTypes(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType]);
+    setStatus(shop.status);
+    setDefaultLanguage(shop.defaultLanguage || "en");
+    setEnableNepali(shop.enabledLanguages.includes("ne"));
+    setThemeColor(shop.themeColor ?? "");
+    setFieldErrors({});
+  };
+
+  const resetContent = () => {
+    setNameEn(shop.name.en ?? "");
+    setNameNe(shop.name.ne ?? "");
+    setShortEn(shop.shortDescription?.en ?? "");
+    setShortNe(shop.shortDescription?.ne ?? "");
+    setWelcomeEn(shop.welcome?.en ?? "");
+    setWelcomeNe(shop.welcome?.ne ?? "");
+    setAboutEn(shop.about?.en ?? "");
+    setAboutNe(shop.about?.ne ?? "");
+    setFieldErrors({});
+  };
+
+  const resetContact = () => {
+    setPhone(shop.contact?.phone ?? "");
+    setWhatsapp(shop.contact?.whatsapp ?? "");
+    setEmail(shop.contact?.email ?? "");
+    setAddrEn(shop.location?.address?.en ?? "");
+    setAddrNe(shop.location?.address?.ne ?? "");
+    setMapUrl(shop.location?.mapUrl ?? "");
+    setFieldErrors({});
+  };
+
+  const resetHours = () => {
+    setHours(normalizeHours(shop.openingHours));
+    setFieldErrors({});
+  };
+
+  const resetSocial = () => {
+    setFacebook(shop.social?.facebook ?? "");
+    setInstagram(shop.social?.instagram ?? "");
+    setTiktok(shop.social?.tiktok ?? "");
+    setWebsite(shop.social?.website ?? "");
+    setGoogleReviewUrl(shop.googleReviewUrl ?? "");
+    setLogoUrl(shop.logoUrl ?? "");
+    setHeroImageUrl(shop.heroImageUrl ?? "");
+    setFieldErrors({});
+  };
+
+  const resetTrackit = () => {
+    setTrackitOrgSlug(shop.trackitOrgSlug ?? "");
+    setTrackitApiKey("");
+    setFieldErrors({});
+  };
+
+  // Dirty checks per tab
+  const basicDirty =
+    canEditProfile &&
+    (slug !== shop.slug ||
+      status !== shop.status ||
+      defaultLanguage !== (shop.defaultLanguage || "en") ||
+      enableNepali !== shop.enabledLanguages.includes("ne") ||
+      themeColor !== (shop.themeColor ?? "") ||
+      JSON.stringify(businessTypes) !==
+        JSON.stringify(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType]));
+
+  const contentDirty =
+    canEditProfile &&
+    (nameEn !== (shop.name.en ?? "") ||
+      nameNe !== (shop.name.ne ?? "") ||
+      shortEn !== (shop.shortDescription?.en ?? "") ||
+      shortNe !== (shop.shortDescription?.ne ?? "") ||
+      welcomeEn !== (shop.welcome?.en ?? "") ||
+      welcomeNe !== (shop.welcome?.ne ?? "") ||
+      aboutEn !== (shop.about?.en ?? "") ||
+      aboutNe !== (shop.about?.ne ?? ""));
+
+  const contactDirty =
+    canEditProfile &&
+    (phone !== (shop.contact?.phone ?? "") ||
+      whatsapp !== (shop.contact?.whatsapp ?? "") ||
+      email !== (shop.contact?.email ?? "") ||
+      addrEn !== (shop.location?.address?.en ?? "") ||
+      addrNe !== (shop.location?.address?.ne ?? "") ||
+      mapUrl !== (shop.location?.mapUrl ?? ""));
+
+  const hoursDirty =
+    canEditProfile && JSON.stringify(hours) !== JSON.stringify(normalizeHours(shop.openingHours));
+
+  const socialDirty =
+    canEditProfile &&
+    (facebook !== (shop.social?.facebook ?? "") ||
+      instagram !== (shop.social?.instagram ?? "") ||
+      tiktok !== (shop.social?.tiktok ?? "") ||
+      website !== (shop.social?.website ?? "") ||
+      googleReviewUrl !== (shop.googleReviewUrl ?? "") ||
+      logoUrl !== (shop.logoUrl ?? "") ||
+      heroImageUrl !== (shop.heroImageUrl ?? ""));
+
+  const trackitDirty =
+    canEditProfile &&
+    (trackitOrgSlug !== (shop.trackitOrgSlug ?? "") || trackitApiKey.trim().length > 0);
+
+  const isCurrentTabDirty =
+    (activeTab === "basic" && basicDirty) ||
+    (activeTab === "content" && contentDirty) ||
+    (activeTab === "sections" && sectionsDirty) ||
+    (activeTab === "contact" && contactDirty) ||
+    (activeTab === "hours" && hoursDirty) ||
+    (activeTab === "social" && socialDirty) ||
+    (activeTab === "trackit" && trackitDirty);
+
+  const navigateToTab = (nextTab: string) => {
+    const next = new URLSearchParams(searchParams.toString());
+    if (nextTab === tabs[0]?.id) {
+      next.delete("tab");
+    } else {
+      next.set("tab", nextTab);
+    }
+    const qs = next.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
+
+  const handleTabChange = (nextTab: string) => {
+    if (nextTab === activeTab) return;
+    if (isCurrentTabDirty) {
+      setPendingTab(nextTab);
+      return;
+    }
+    navigateToTab(nextTab);
+  };
+
+  const discardCurrentTab = () => {
+    if (activeTab === "basic") resetBasic();
+    else if (activeTab === "content") resetContent();
+    else if (activeTab === "contact") resetContact();
+    else if (activeTab === "hours") resetHours();
+    else if (activeTab === "social") resetSocial();
+    else if (activeTab === "trackit") resetTrackit();
+  };
+
+  useEffect(() => {
+    setFieldErrors({});
+  }, [activeTab]);
 
   const saveMutation = useMutation({
     mutationFn: (payload: UpdateShopInput) =>
@@ -163,14 +339,18 @@ export function ShopProfileEditor({
         method: "PATCH",
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setFieldErrors({});
-      queryClient.invalidateQueries({ queryKey: [mode === "superadmin" ? "superadmin" : "admin"] });
-      showToast("Shop updated.", "success");
+      queryClient.setQueryData(
+        mode === "superadmin" ? ["superadmin", "shops", shop._id] : ["admin", "shop"],
+        res,
+      );
+      queryClient.invalidateQueries({ queryKey: ["superadmin", "shops"] });
+      showToast("Shop saved.", "success");
     },
     onError: (err) => {
       setFieldErrors(extractFieldErrors(err));
-      showToast(friendlyErrorMessage(err), "error");
+      showToast(friendlyErrorMessage(err, "Unable to save shop."), "error");
     },
   });
 
@@ -217,18 +397,36 @@ export function ShopProfileEditor({
 
   const handleSaveContent = (e: FormEvent) => {
     e.preventDefault();
+    if (!nameEn.trim()) {
+      setFieldErrors({ "name.en": "Shop name (English) is required." });
+      return;
+    }
+    setFieldErrors({});
     saveMutation.mutate({
-      name: i18nPair(nameEn, nameNe) ?? { en: shop.name.en },
+      name: { en: nameEn.trim(), ne: nameNe.trim() },
       shortDescription: i18nPair(shortEn, shortNe),
       welcome: i18nPair(welcomeEn, welcomeNe),
       about: i18nPair(aboutEn, aboutNe),
-      whatWeDo: i18nPair(whatEn, whatNe),
-      story: i18nPair(storyEn, storyNe),
     });
   };
 
   const handleSaveContact = (e: FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (phone.trim() && !isValidPhoneClient(phone.trim())) {
+      errors["contact.phone"] = "Enter a valid phone number (7–15 digits).";
+    }
+    if (whatsapp.trim() && !isValidPhoneClient(whatsapp.trim())) {
+      errors["contact.whatsapp"] = "Enter a valid WhatsApp number (7–15 digits).";
+    }
+    if (mapUrl.trim() && !isValidHttpUrlClient(mapUrl.trim())) {
+      errors["location.mapUrl"] = "Enter a valid http:// or https:// map URL.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
     const address = i18nPair(addrEn, addrNe);
     const extractedCoords = mapUrl.trim() ? extractCoordsFromMapUrl(mapUrl.trim()) : null;
     saveMutation.mutate({
@@ -247,11 +445,45 @@ export function ShopProfileEditor({
 
   const handleSaveHours = (e: FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    for (const row of hours) {
+      if (row.closed) continue;
+      if (!TIME_RE.test(row.open) || !TIME_RE.test(row.close)) {
+        errors[`hours.${row.day}`] = `Enter valid open and close times for ${DAY_LABELS[row.day]}.`;
+      } else if (row.open === row.close) {
+        errors[`hours.${row.day}`] =
+          `Close time must differ from open time for ${DAY_LABELS[row.day]}.`;
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      showToast(Object.values(errors)[0] ?? "Check opening hours.", "error");
+      return;
+    }
+    setFieldErrors({});
     saveMutation.mutate({ openingHours: hours });
   };
 
   const handleSaveSocial = (e: FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    const urlFields: Array<[string, string, string]> = [
+      ["website", website, "Website"],
+      ["facebook", facebook, "Facebook"],
+      ["instagram", instagram, "Instagram"],
+      ["tiktok", tiktok, "TikTok"],
+      ["googleReviewUrl", googleReviewUrl, "Google Review URL"],
+    ];
+    for (const [key, val, label] of urlFields) {
+      if (val.trim() && !isValidHttpUrlClient(val.trim())) {
+        errors[key] = `${label} must be a valid http:// or https:// URL.`;
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
     saveMutation.mutate({
       social: {
         ...(facebook.trim() ? { facebook: facebook.trim() } : {}),
@@ -265,35 +497,34 @@ export function ShopProfileEditor({
     });
   };
 
+  const copyFirstDayToAll = () => {
+    const source = hours[0];
+    if (!source) return;
+    setHours((prev) =>
+      prev.map((row) => ({
+        ...row,
+        open: source.open,
+        close: source.close,
+        closed: source.closed,
+      })),
+    );
+    setFieldErrors({});
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <a
-          href={process.env.NEXT_PUBLIC_MENU_URL || "https://menu.qveyra.com"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          Open Qveyra Menu ↗
-        </a>
-        <a
-          href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          Open Qveyra Track ↗
-        </a>
-      </div>
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
 
       {activeTab === "basic" && mode === "superadmin" ? (
-        <Card>
-          <form onSubmit={handleSaveBasic} className="space-y-4">
+        <form onSubmit={handleSaveBasic} className="space-y-6">
+          <FormSection
+            title="Shop identity & settings"
+            description="Configure URL slug, lifecycle status, categories, languages, and brand color."
+          >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 label="Template"
-                value={shop.templateType}
+                value={formatTemplateType(shop.templateType)}
                 disabled
                 hint="Template cannot be changed after creation."
               />
@@ -308,7 +539,19 @@ export function ShopProfileEditor({
                 label="Status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as `${ShopStatus}`)}
-                options={Object.values(ShopStatus).map((s) => ({ value: s, label: s }))}
+                options={Object.values(ShopStatus).map((s) => ({
+                  value: s,
+                  label: formatShopStatus(s),
+                }))}
+              />
+              <Select
+                label="Default language"
+                value={defaultLanguage}
+                onChange={(e) => setDefaultLanguage(e.target.value)}
+                options={[
+                  { value: "en", label: "English (en)" },
+                  { value: "ne", label: "Nepali (ne)" },
+                ]}
               />
             </div>
 
@@ -333,13 +576,13 @@ export function ShopProfileEditor({
                           return [...prev, category];
                         });
                       }}
-                      className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
                         selected
                           ? "border-primary bg-accent-surface text-primary-text"
                           : "border-border bg-card text-muted-foreground hover:bg-muted"
                       }`}
                     >
-                      {category}
+                      {formatBusinessType(category)}
                     </button>
                   );
                 })}
@@ -349,142 +592,116 @@ export function ShopProfileEditor({
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Select
-                label="Default language"
-                value={defaultLanguage}
-                onChange={(e) => setDefaultLanguage(e.target.value)}
-                options={[
-                  { value: "en", label: "English (en)" },
-                  { value: "ne", label: "Nepali (ne)" },
-                ]}
+            <div className="pt-1">
+              <Switch
+                checked={enableNepali}
+                onChange={setEnableNepali}
+                label="Enable Nepali (ne) on public site"
               />
-              <div className="flex items-end">
-                <Switch
-                  checked={enableNepali}
-                  onChange={setEnableNepali}
-                  label="Enable Nepali (ne)"
-                />
-              </div>
             </div>
+
             <BrandColorPicker
               value={themeColor}
               onChange={setThemeColor}
               error={fieldErrors.themeColor}
             />
+          </FormSection>
 
-            {canEditProfile ? (
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save basic settings"}
-                </Button>
-              </div>
-            ) : null}
-          </form>
-        </Card>
+          <SaveBar
+            dirty={basicDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetBasic}
+            saveLabel="Save basic settings"
+          />
+        </form>
       ) : null}
 
       {activeTab === "content" ? (
-        <Card>
-          <form onSubmit={handleSaveContent} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Input
-                label="Shop name (English)"
-                required
-                value={nameEn}
-                onChange={(e) => setNameEn(e.target.value)}
-              />
-              <Input
-                label="Shop name (Nepali)"
-                value={nameNe}
-                onChange={(e) => setNameNe(e.target.value)}
-              />
-              <Input
-                label="Short description (English)"
-                value={shortEn}
-                onChange={(e) => setShortEn(e.target.value)}
-              />
-              <Input
-                label="Short description (Nepali)"
-                value={shortNe}
-                onChange={(e) => setShortNe(e.target.value)}
-              />
-              <Input
-                label="Welcome heading (English)"
-                value={welcomeEn}
-                onChange={(e) => setWelcomeEn(e.target.value)}
-              />
-              <Input
-                label="Welcome heading (Nepali)"
-                value={welcomeNe}
-                onChange={(e) => setWelcomeNe(e.target.value)}
-              />
-              <Textarea
-                label="About (English)"
-                value={aboutEn}
-                onChange={(e) => setAboutEn(e.target.value)}
-              />
-              <Textarea
-                label="About (Nepali)"
-                value={aboutNe}
-                onChange={(e) => setAboutNe(e.target.value)}
-              />
-              <Textarea
-                label="What we do (English)"
-                value={whatEn}
-                onChange={(e) => setWhatEn(e.target.value)}
-              />
-              <Textarea
-                label="What we do (Nepali)"
-                value={whatNe}
-                onChange={(e) => setWhatNe(e.target.value)}
-              />
-              <Textarea
-                label="Story (English)"
-                value={storyEn}
-                onChange={(e) => setStoryEn(e.target.value)}
-              />
-              <Textarea
-                label="Story (Nepali)"
-                value={storyNe}
-                onChange={(e) => setStoryNe(e.target.value)}
-              />
-            </div>
+        <form onSubmit={handleSaveContent} className="space-y-6">
+          <FormSection
+            title="Storefront copy"
+            description="Edit the shop name, welcome banner, and about description. What we do and Our story are edited in Sections."
+          >
+            <LocalizedField
+              label="Shop name"
+              required
+              enValue={nameEn}
+              neValue={nameNe}
+              onEnChange={setNameEn}
+              onNeChange={setNameNe}
+              enableNepali={enableNepali}
+              errorEn={fieldErrors["name.en"] ?? fieldErrors.name}
+              errorNe={fieldErrors["name.ne"]}
+            />
+            <LocalizedField
+              label="Short description"
+              enValue={shortEn}
+              neValue={shortNe}
+              onEnChange={setShortEn}
+              onNeChange={setShortNe}
+              enableNepali={enableNepali}
+            />
+            <LocalizedField
+              label="Welcome message"
+              multiline
+              enValue={welcomeEn}
+              neValue={welcomeNe}
+              onEnChange={setWelcomeEn}
+              onNeChange={setWelcomeNe}
+              enableNepali={enableNepali}
+            />
+            <LocalizedField
+              label="About"
+              multiline
+              enValue={aboutEn}
+              neValue={aboutNe}
+              onEnChange={setAboutEn}
+              onNeChange={setAboutNe}
+              enableNepali={enableNepali}
+            />
+          </FormSection>
 
-            {canEditProfile ? (
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save content"}
-                </Button>
-              </div>
-            ) : null}
-          </form>
-        </Card>
+          <SaveBar
+            dirty={contentDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetContent}
+            saveLabel="Save content"
+          />
+        </form>
       ) : null}
 
       {activeTab === "sections" ? (
         <TemplateSectionsEditor
           shop={shop}
+          enableNepali={enableNepali}
           canEdit={canEditProfile}
           isSaving={saveMutation.isPending}
           onSave={(patch) => saveMutation.mutate(patch)}
+          onDirtyChange={setSectionsDirty}
         />
       ) : null}
 
       {activeTab === "contact" ? (
-        <Card>
-          <form onSubmit={handleSaveContact} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <form onSubmit={handleSaveContact} className="space-y-6">
+          <FormSection
+            title="Contact & location"
+            description="Phone numbers, email, street address, and Google Maps link."
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 label="Phone"
+                type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                placeholder="+977 9800000000"
                 error={fieldErrors["contact.phone"]}
               />
               <Input
                 label="WhatsApp"
+                type="tel"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
+                placeholder="+977 9800000000"
                 error={fieldErrors["contact.whatsapp"]}
               />
               <Input
@@ -495,44 +712,34 @@ export function ShopProfileEditor({
                 error={fieldErrors["contact.email"]}
               />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input
-                label="Address (English)"
-                value={addrEn}
-                onChange={(e) => setAddrEn(e.target.value)}
-                error={fieldErrors["location.address.en"] ?? fieldErrors["location.address"]}
-              />
-              <Input
-                label="Address (Nepali)"
-                value={addrNe}
-                onChange={(e) => setAddrNe(e.target.value)}
-                error={fieldErrors["location.address.ne"]}
-              />
-            </div>
-            <div className="space-y-3">
+
+            <LocalizedField
+              label="Address"
+              enValue={addrEn}
+              neValue={addrNe}
+              onEnChange={setAddrEn}
+              onNeChange={setAddrNe}
+              enableNepali={enableNepali}
+            />
+
+            <div className="space-y-2">
               <Input
                 label="Google Maps URL"
                 type="url"
                 value={mapUrl}
                 onChange={(e) => setMapUrl(e.target.value)}
+                placeholder="https://maps.google.com/?q=27.7172,85.3240"
                 error={fieldErrors["location.mapUrl"]}
-                placeholder="https://www.google.com/maps/place/..."
-                hint="Paste a Google Maps link — coordinates and map preview are pulled automatically."
+                hint="Paste a Google Maps link with coordinates or place query to show an embedded map."
               />
               {(() => {
-                const previewLocation = {
-                  mapUrl: mapUrl.trim() || undefined,
-                  ...(mapUrl.trim() === (shop.location?.mapUrl ?? "")
-                    ? { lat: shop.location?.lat, lng: shop.location?.lng }
-                    : {}),
-                };
-                const rawSrc = googleMapsEmbedSrc(previewLocation);
-                const src = rawSrc ? websiteHref(rawSrc) : null;
+                const src = googleMapsEmbedSrc({ mapUrl });
                 return src ? (
-                  <div className="aspect-[16/10] w-full max-w-md overflow-hidden rounded-xl border border-border bg-muted">
+                  <div className="aspect-[16/9] w-full max-w-md overflow-hidden rounded-2xl border border-border">
                     <iframe
-                      title="Google Maps preview"
+                      title="Map preview"
                       loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
                       className="h-full w-full border-0"
                       src={src}
                     />
@@ -540,202 +747,224 @@ export function ShopProfileEditor({
                 ) : null;
               })()}
             </div>
+          </FormSection>
 
-            {canEditProfile ? (
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save contact & location"}
-                </Button>
-              </div>
-            ) : null}
-          </form>
-        </Card>
+          <SaveBar
+            dirty={contactDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetContact}
+            saveLabel="Save contact & location"
+          />
+        </form>
       ) : null}
 
       {activeTab === "hours" ? (
-        <Card>
-          <form onSubmit={handleSaveHours} className="space-y-4">
-            <div className="space-y-3">
-              {hours.map((row, idx) => (
-                <div
-                  key={row.day}
-                  className="grid grid-cols-1 gap-3 rounded-xl border border-border p-3 sm:grid-cols-4 sm:items-center"
+        <form onSubmit={handleSaveHours} className="space-y-6">
+          <FormSection
+            title="Opening hours"
+            description="Set open and close times per day. Overnight hours (close earlier than open) are supported."
+            actions={
+              canEditProfile ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={copyFirstDayToAll}
+                  className="min-h-11 rounded-xl px-3.5 py-2 text-xs"
                 >
-                  <span className="text-sm font-semibold">{DAY_LABELS[row.day]}</span>
-                  <Input
-                    label="Open"
-                    type="time"
-                    disabled={Boolean(row.closed)}
-                    value={row.open}
-                    onChange={(e) => {
-                      const next = [...hours];
-                      next[idx] = { ...row, open: e.target.value };
-                      setHours(next);
-                    }}
-                  />
-                  <Input
-                    label="Close"
-                    type="time"
-                    disabled={Boolean(row.closed)}
-                    value={row.close}
-                    onChange={(e) => {
-                      const next = [...hours];
-                      next[idx] = { ...row, close: e.target.value };
-                      setHours(next);
-                    }}
-                  />
-                  <Switch
-                    checked={Boolean(row.closed)}
-                    onChange={(closed) => {
-                      const next = [...hours];
-                      next[idx] = { ...row, closed };
-                      setHours(next);
-                    }}
-                    label="Closed"
-                  />
-                </div>
-              ))}
-            </div>
-
-            {canEditProfile ? (
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save hours"}
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copy Sunday to all days</span>
                 </Button>
-              </div>
-            ) : null}
-          </form>
-        </Card>
+              ) : null
+            }
+          >
+            <div className="divide-y divide-border rounded-2xl border border-border">
+              {hours.map((row, idx) => {
+                const isOvernight = !row.closed && row.close < row.open;
+                const rowError = fieldErrors[`hours.${row.day}`];
+                return (
+                  <div key={row.day} className="space-y-1.5 px-4 py-3">
+                    <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[120px_1fr_1fr_auto]">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {DAY_LABELS[row.day]}
+                        </span>
+                        {isOvernight ? <Badge variant="warning">Overnight</Badge> : null}
+                      </div>
+                      <Input
+                        aria-label={`${DAY_LABELS[row.day]} open time`}
+                        type="time"
+                        disabled={row.closed}
+                        value={row.open}
+                        onChange={(e) => {
+                          const next = [...hours];
+                          next[idx] = { ...row, open: e.target.value };
+                          setHours(next);
+                        }}
+                      />
+                      <Input
+                        aria-label={`${DAY_LABELS[row.day]} close time`}
+                        type="time"
+                        disabled={row.closed}
+                        value={row.close}
+                        onChange={(e) => {
+                          const next = [...hours];
+                          next[idx] = { ...row, close: e.target.value };
+                          setHours(next);
+                        }}
+                      />
+                      <Switch
+                        checked={Boolean(row.closed)}
+                        onChange={(closed) => {
+                          const next = [...hours];
+                          next[idx] = { ...row, closed };
+                          setHours(next);
+                        }}
+                        label="Closed"
+                      />
+                    </div>
+                    {rowError ? (
+                      <p className="text-xs font-medium text-destructive">{rowError}</p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </FormSection>
+
+          <SaveBar
+            dirty={hoursDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetHours}
+            saveLabel="Save hours"
+          />
+        </form>
       ) : null}
 
       {activeTab === "social" ? (
-        <Card>
-          <form onSubmit={handleSaveSocial} className="space-y-4">
+        <form onSubmit={handleSaveSocial} className="space-y-6">
+          <FormSection
+            title="Links"
+            description="Public website, social profiles, and Google review link."
+          >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Website URL"
+                type="url"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://example.com"
+                error={fieldErrors.website}
+              />
               <Input
                 label="Facebook URL"
                 type="url"
                 value={facebook}
                 onChange={(e) => setFacebook(e.target.value)}
-                error={fieldErrors["social.facebook"]}
+                placeholder="https://facebook.com/..."
+                error={fieldErrors.facebook}
               />
               <Input
                 label="Instagram URL"
                 type="url"
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
-                error={fieldErrors["social.instagram"]}
+                placeholder="https://instagram.com/..."
+                error={fieldErrors.instagram}
               />
               <Input
                 label="TikTok URL"
                 type="url"
                 value={tiktok}
                 onChange={(e) => setTiktok(e.target.value)}
-                error={fieldErrors["social.tiktok"]}
-              />
-              <Input
-                label="Website URL"
-                type="url"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                error={fieldErrors["social.website"]}
+                placeholder="https://tiktok.com/@..."
+                error={fieldErrors.tiktok}
               />
               <Input
                 label="Google Review URL"
                 type="url"
                 value={googleReviewUrl}
                 onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                placeholder="https://g.page/r/..."
                 error={fieldErrors.googleReviewUrl}
               />
             </div>
+          </FormSection>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormSection
+            title="Images"
+            description="Upload or link a shop logo and hero banner image."
+          >
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <ImageUploadField
-                label="Logo URL"
+                label="Logo"
                 value={logoUrl}
                 onChange={setLogoUrl}
                 error={fieldErrors.logoUrl}
                 previewAlt="Logo preview"
-                previewClassName="h-20 w-20"
+                previewClassName="aspect-square w-24"
               />
               <ImageUploadField
-                label="Hero image URL"
+                label="Hero image"
                 value={heroImageUrl}
                 onChange={setHeroImageUrl}
                 error={fieldErrors.heroImageUrl}
                 previewAlt="Hero preview"
-                previewClassName="aspect-[12/7] w-full max-w-xs"
+                previewClassName="aspect-[12/7] w-40"
               />
             </div>
+          </FormSection>
 
-            {canEditProfile ? (
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save social & images"}
-                </Button>
-              </div>
-            ) : null}
-          </form>
-        </Card>
+          <SaveBar
+            dirty={socialDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetSocial}
+            saveLabel="Save social & images"
+          />
+        </form>
       ) : null}
 
-      {activeTab === "catalog" && mode === "superadmin" ? (
+      {activeTab === "catalog" &&
+      mode === "superadmin" &&
+      templateHas(shop.templateType, "catalog") ? (
         <CatalogEditor shopId={shop._id} />
       ) : null}
 
-      {activeTab === "tracking" && mode === "superadmin" && shop.templateType === "TRACKING" ? (
-        <div className="space-y-8">
-          <TrackingManager shopId={shop._id} shopSlug={shop.slug} />
+      {activeTab === "tracking" &&
+      mode === "superadmin" &&
+      templateHas(shop.templateType, "tracking") ? (
+        <div className="space-y-6">
+          <TrackingManager shopId={shop._id} />
           <TrackingWorkflowEditor shopId={shop._id} />
         </div>
       ) : null}
 
-      {activeTab === "trackit" && shop.templateType === "TRACKING" ? (
-        <Card>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const payload: UpdateShopInput = {
-                trackitOrgSlug: trackitOrgSlug.trim().toLowerCase() || null,
-              };
-              if (trackitApiKey.trim()) {
-                payload.trackitApiKey = trackitApiKey.trim();
-              }
-              saveMutation.mutate(payload, {
-                onSuccess: () => setTrackitApiKey(""),
-              });
-            }}
-            className="space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-heading text-lg font-semibold">TrackIt Integration</h2>
-                <p className="text-sm text-muted-foreground">
-                  Connect an organization from TrackIt to power live customer tracking on this
-                  shop&apos;s website without redirecting customers.
-                </p>
-              </div>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  shop.trackitConfigured
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                    : "bg-muted text-muted-foreground"
-                }`}
-              >
+      {activeTab === "trackit" && templateHas(shop.templateType, "tracking") ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const payload: UpdateShopInput = {
+              trackitOrgSlug: trackitOrgSlug.trim().toLowerCase() || null,
+            };
+            if (trackitApiKey.trim()) {
+              payload.trackitApiKey = trackitApiKey.trim();
+            }
+            saveMutation.mutate(payload, {
+              onSuccess: () => setTrackitApiKey(""),
+            });
+          }}
+          className="space-y-6"
+        >
+          <FormSection
+            title="TrackIt Integration"
+            description="Connect an organization from TrackIt to power live customer tracking on this shop's website."
+            actions={
+              <Badge variant={shop.trackitConfigured ? "success" : undefined}>
                 {shop.trackitConfigured
                   ? `Connected (${shop.trackitApiKeyPrefix ?? "key set"}...)`
                   : "Not connected"}
-              </span>
-              <a
-                href={process.env.NEXT_PUBLIC_TRACKIT_URL || "https://trackit.qveyra.com"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                Open TrackIt ↗
-              </a>
-            </div>
-
+              </Badge>
+            }
+          >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Input
                 label="TrackIt Organization Slug"
@@ -758,29 +987,32 @@ export function ShopProfileEditor({
               />
             </div>
 
-            {canEditProfile ? (
-              <div className="flex flex-wrap justify-end gap-3">
-                {shop.trackitConfigured ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={saveMutation.isPending}
-                    onClick={() => {
-                      setTrackitOrgSlug("");
-                      setTrackitApiKey("");
-                      saveMutation.mutate({ trackitOrgSlug: null, trackitApiKey: null });
-                    }}
-                  >
-                    Disconnect
-                  </Button>
-                ) : null}
-                <Button type="submit" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? "Saving..." : "Save TrackIt settings"}
+            {canEditProfile && shop.trackitConfigured ? (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saveMutation.isPending}
+                  onClick={() => {
+                    setTrackitOrgSlug("");
+                    setTrackitApiKey("");
+                    saveMutation.mutate({ trackitOrgSlug: null, trackitApiKey: null });
+                  }}
+                  className="min-h-11 rounded-xl px-4 py-2 text-sm"
+                >
+                  Disconnect
                 </Button>
               </div>
             ) : null}
-          </form>
-        </Card>
+          </FormSection>
+
+          <SaveBar
+            dirty={trackitDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetTrackit}
+            saveLabel="Save TrackIt settings"
+          />
+        </form>
       ) : null}
 
       {activeTab === "qr" && mode === "superadmin" && shop.templateType === "MENU_QR" ? (
@@ -788,23 +1020,43 @@ export function ShopProfileEditor({
       ) : null}
 
       {activeTab === "danger" && mode === "superadmin" ? (
-        <Card className="space-y-4 border-destructive/30">
+        <Card className="space-y-4 border-destructive/30 p-6">
           <h2 className="font-heading text-lg font-semibold text-destructive">Danger zone</h2>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
-            <div>
-              <p className="font-semibold">Suspend shop</p>
-              <p className="text-sm text-muted-foreground">
-                Hides the public site while preserving shop data.
-              </p>
+
+          {shop.status === "SUSPENDED" ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+              <div>
+                <p className="font-semibold text-foreground">Reactivate shop</p>
+                <p className="text-sm text-muted-foreground">Restores the public site as Active.</p>
+              </div>
+              <Button
+                variant="primary"
+                disabled={!canEditProfile || saveMutation.isPending}
+                onClick={() => setConfirmReactivate(true)}
+                className="min-h-11 rounded-xl px-4 py-2 text-sm"
+              >
+                Reactivate shop
+              </Button>
             </div>
-            <Button
-              variant="secondary"
-              disabled={shop.status === "SUSPENDED" || saveMutation.isPending}
-              onClick={() => setConfirmSuspend(true)}
-            >
-              {shop.status === "SUSPENDED" ? "Already suspended" : "Suspend shop"}
-            </Button>
-          </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+              <div>
+                <p className="font-semibold text-foreground">Suspend shop</p>
+                <p className="text-sm text-muted-foreground">
+                  Hides the public site while preserving shop data.
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                disabled={!canEditProfile || saveMutation.isPending}
+                onClick={() => setConfirmSuspend(true)}
+                className="min-h-11 rounded-xl px-4 py-2 text-sm"
+              >
+                Suspend shop
+              </Button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
             <div>
               <p className="font-semibold text-destructive">Delete shop</p>
@@ -816,6 +1068,7 @@ export function ShopProfileEditor({
               variant="danger"
               disabled={!hasPermission("shops:delete") || deleteMutation.isPending}
               onClick={() => setConfirmDelete(true)}
+              className="min-h-11 rounded-xl px-4 py-2 text-sm"
             >
               Delete shop
             </Button>
@@ -835,16 +1088,46 @@ export function ShopProfileEditor({
           />
 
           <ConfirmDialog
+            open={confirmReactivate}
+            onClose={() => setConfirmReactivate(false)}
+            onConfirm={() => {
+              setConfirmReactivate(false);
+              saveMutation.mutate({ status: "ACTIVE" });
+            }}
+            title="Reactivate shop"
+            description={`Reactivate "${shop.name.en}"? Its public site will be live again.`}
+            confirmLabel="Reactivate"
+            confirmVariant="primary"
+          />
+
+          <ConfirmDialog
             open={confirmDelete}
             onClose={() => setConfirmDelete(false)}
             onConfirm={() => deleteMutation.mutate()}
             title="Delete shop"
-            description={`Soft-delete "${shop.name.en}"?`}
+            description={`Soft-delete "${shop.name.en}"? This hides the shop and frees its slug.`}
             confirmLabel="Delete"
+            requireText={shop.slug}
+            requireTextLabel={`Type "${shop.slug}" to confirm deletion`}
             isPending={deleteMutation.isPending}
           />
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingTab)}
+        onClose={() => setPendingTab(null)}
+        onConfirm={() => {
+          const target = pendingTab;
+          setPendingTab(null);
+          discardCurrentTab();
+          if (target) navigateToTab(target);
+        }}
+        title="Unsaved changes"
+        description="You have unsaved changes on this tab. Discard them and switch tabs?"
+        confirmLabel="Discard changes"
+        confirmVariant="danger"
+      />
     </div>
   );
 }

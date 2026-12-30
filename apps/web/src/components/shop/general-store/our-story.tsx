@@ -17,7 +17,8 @@ export function OurStorySection({
   if (section && !section.visible) return null;
 
   const heading = localized(section?.heading, lang) || (lang === "ne" ? "हाम्रो कथा" : "Our story");
-  const body = localized(section?.body, lang) || localized(shop.story, lang);
+  const body =
+    section?.body !== undefined ? localized(section.body, lang) : localized(shop.story, lang);
   const defaultBtnLabel =
     shop.templateType === "MENU_QR"
       ? lang === "ne"

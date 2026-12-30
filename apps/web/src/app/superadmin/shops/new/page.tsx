@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import {
   BUSINESS_TYPES,
   RESERVED_SLUGS,
@@ -13,11 +14,14 @@ import {
   type BusinessType,
 } from "@chowk/shared";
 import { Button } from "../../../../components/ui/button";
-import { Card } from "../../../../components/ui/card";
+import { FormSection } from "../../../../components/ui/form-section";
 import { Input } from "../../../../components/ui/input";
+import { LocalizedField } from "../../../../components/ui/localized-field";
+import { PageHeader } from "../../../../components/ui/page-header";
 import { Select } from "../../../../components/ui/select";
 import { Switch } from "../../../../components/ui/switch";
 import { useToast } from "../../../../components/ui/toast";
+import { formatBusinessType, formatShopStatus } from "../../../../lib/admin-formatters";
 import type { CreateShopInput, ShopRecord } from "../../../../lib/admin-types";
 import { useAuth } from "../../../../lib/auth-context";
 import { extractFieldErrors, friendlyErrorMessage } from "../../../../lib/error-helpers";
@@ -36,12 +40,12 @@ const TEMPLATE_CARDS: Array<{
   {
     type: "TRACKING",
     title: "Tracking",
-    summary: "Details page only for now. Menu and tracking are coming later.",
+    summary: "Service shop site with live order/ticket tracking lookup and workflow steps.",
   },
   {
     type: "MENU_QR",
     title: "Menu QR",
-    summary: "Details page only for now. Menu and tracking are coming later.",
+    summary: "Restaurant or cafe site with digital menu catalog and printable QR codes.",
   },
 ];
 
@@ -123,10 +127,10 @@ export default function NewShopPage() {
 
   const focusFirstError = (errors: Record<string, string>) => {
     const order: Array<[string, string]> = [
-      ["name.en", "new-shop-name-en"],
-      ["name", "new-shop-name-en"],
+      ["name.en", "new-shop-name"],
+      ["name", "new-shop-name"],
       ["slug", "new-shop-slug"],
-      ["name.ne", "new-shop-name-ne"],
+      ["name.ne", "new-shop-name"],
       ["admin.name", "new-shop-admin-name"],
       ["admin.email", "new-shop-admin-email"],
       ["admin.password", "new-shop-admin-password"],
@@ -227,17 +231,18 @@ export default function NewShopPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">New shop</h1>
-          <p className="text-sm text-muted-foreground">
-            Choose a template and configure basic shop details.
-          </p>
-        </div>
-        <Link href="/superadmin/shops">
-          <Button variant="secondary">Back to shops</Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="New shop"
+        actions={
+          <Link
+            href="/superadmin/shops"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-input bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>All shops</span>
+          </Link>
+        }
+      />
 
       {formError ? (
         <div
@@ -249,8 +254,10 @@ export default function NewShopPage() {
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="space-y-4">
-          <h2 className="text-lg font-bold">1. Choose template</h2>
+        <FormSection
+          title="1. Choose template"
+          description="Select the site structure for this shop. Template cannot be changed later."
+        >
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {TEMPLATE_CARDS.map((card) => {
               const selected = templateType === card.type;
@@ -263,7 +270,7 @@ export default function NewShopPage() {
                     if (card.type === "GENERAL") setIncludeAdmin(false);
                   }}
                   aria-pressed={selected}
-                  className={`flex min-h-11 flex-col gap-1 rounded-xl border p-4 text-left transition-colors ${
+                  className={`flex min-h-11 flex-col gap-1 rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
                     selected
                       ? "border-primary bg-accent-surface text-primary-text"
                       : "border-border bg-card hover:bg-muted"
@@ -275,24 +282,29 @@ export default function NewShopPage() {
               );
             })}
           </div>
-        </Card>
+        </FormSection>
 
-        <Card className="space-y-4">
-          <h2 className="text-lg font-bold">2. Shop details</h2>
+        <FormSection
+          title="2. Shop details"
+          description="Set the shop name, public URL slug, initial status, and categories."
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              id="new-shop-name-en"
-              label="Shop name (English)"
+            <LocalizedField
+              id="new-shop-name"
+              label="Shop name"
               required
-              value={nameEn}
-              onChange={(e) => {
-                const nextName = e.target.value;
+              enValue={nameEn}
+              neValue={nameNe}
+              onEnChange={(nextName) => {
                 setNameEn(nextName);
                 if (!slugTouched) {
                   setSlug(slugifyShopName(nextName));
                 }
               }}
-              error={fieldErrors["name.en"] ?? fieldErrors.name}
+              onNeChange={setNameNe}
+              errorEn={fieldErrors["name.en"] ?? fieldErrors.name}
+              errorNe={fieldErrors["name.ne"]}
+              placeholderEn="e.g. Himalayan Kirana"
             />
             <Input
               id="new-shop-slug"
@@ -309,22 +321,18 @@ export default function NewShopPage() {
               hint={
                 checkingSlug
                   ? "Checking slug availability..."
-                  : "Auto-generated from shop name (editable). Public URL: /{slug}."
+                  : "Auto-generated from shop name. Public URL: /{slug}."
               }
-            />
-            <Input
-              id="new-shop-name-ne"
-              label="Shop name (Nepali)"
-              value={nameNe}
-              onChange={(e) => setNameNe(e.target.value)}
-              error={fieldErrors["name.ne"]}
             />
             <Select
               label="Initial status"
               value={status}
               onChange={(e) => setStatus(e.target.value as `${ShopStatus}`)}
               error={fieldErrors.status}
-              options={Object.values(ShopStatus).map((s) => ({ value: s, label: s }))}
+              options={Object.values(ShopStatus).map((s) => ({
+                value: s,
+                label: formatShopStatus(s),
+              }))}
             />
           </div>
           <div className="space-y-2">
@@ -352,44 +360,44 @@ export default function NewShopPage() {
                           : [...prev, category],
                       )
                     }
-                    className={`inline-flex min-h-11 items-center rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                    className={`inline-flex min-h-11 items-center rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
                       selected
                         ? "border-primary bg-accent-surface text-primary-text"
                         : "border-border bg-card text-muted-foreground hover:bg-muted"
                     }`}
                   >
-                    {category}
+                    {formatBusinessType(category)}
                   </button>
                 );
               })}
             </div>
-            {fieldErrors.businessTypes ? (
-              <p className="text-xs font-medium text-destructive">{fieldErrors.businessTypes}</p>
-            ) : null}
           </div>
-        </Card>
+        </FormSection>
 
         {templateType !== "GENERAL" ? (
-          <Card className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">3. Optional shop admin</h2>
+          <FormSection
+            title="3. Optional shop admin"
+            description="Create a shop admin login now, or skip and assign one later."
+            actions={
               <Switch
                 checked={includeAdmin}
                 onChange={setIncludeAdmin}
                 label="Create shop admin user"
               />
-            </div>
-
+            }
+          >
             {includeAdmin ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
-                  label="Admin name"
+                  id="new-shop-admin-name"
+                  label="Admin full name"
                   required
                   value={adminName}
                   onChange={(e) => setAdminName(e.target.value)}
                   error={fieldErrors["admin.name"]}
                 />
                 <Input
+                  id="new-shop-admin-email"
                   label="Admin email"
                   type="email"
                   required
@@ -398,6 +406,7 @@ export default function NewShopPage() {
                   error={fieldErrors["admin.email"]}
                 />
                 <Input
+                  id="new-shop-admin-password"
                   label="Admin password"
                   type="password"
                   required
@@ -408,22 +417,23 @@ export default function NewShopPage() {
                   hint="Minimum 8 characters."
                 />
                 <Input
+                  id="new-shop-admin-phone"
                   label="Admin phone (optional)"
                   value={adminPhone}
                   onChange={(e) => setAdminPhone(e.target.value)}
                   error={fieldErrors["admin.phone"]}
-                  placeholder="+977 9800000000"
                 />
               </div>
             ) : null}
-          </Card>
+          </FormSection>
         ) : null}
 
-        <div className="flex justify-end gap-3">
-          <Link href="/superadmin/shops">
-            <Button variant="secondary">Cancel</Button>
-          </Link>
-          <Button type="submit" disabled={createMutation.isPending}>
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            disabled={createMutation.isPending}
+            className="min-h-11 rounded-xl px-6 py-2 text-sm"
+          >
             {createMutation.isPending ? "Creating..." : "Create shop"}
           </Button>
         </div>

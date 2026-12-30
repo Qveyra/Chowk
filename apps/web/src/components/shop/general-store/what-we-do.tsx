@@ -43,7 +43,8 @@ export function WhatWeDoSection({ shop, lang }: { shop: PublicShop; lang: string
 
   const heading =
     localized(section?.heading, lang) || (lang === "ne" ? "हामी के गर्छौँ" : "What we do");
-  const body = localized(section?.body, lang) || localized(shop.whatWeDo, lang);
+  const body =
+    section?.body !== undefined ? localized(section.body, lang) : localized(shop.whatWeDo, lang);
   const examples = (section?.examples ?? [])
     .filter((ex) => ex.visible)
     .sort((a, b) => a.sortOrder - b.sortOrder)

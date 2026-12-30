@@ -1,6 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Car,
+  ChevronDown,
+  ChevronRight,
+  Coffee,
+  Gauge,
+  ShieldCheck,
+  ShoppingBag,
+  SprayCan,
+  Utensils,
+  Wheat,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import type {
   HowTrackingStep,
   HowTrackingWorksSection,
@@ -9,23 +23,22 @@ import type {
   WhatWeDoSection,
 } from "@chowk/shared";
 import type { ShopRecord, UpdateShopInput } from "../../lib/admin-types";
-import { Button } from "../ui/button";
 import { Card } from "../ui/card";
-import { Input } from "../ui/input";
+import { LocalizedField } from "../ui/localized-field";
+import { SaveBar } from "../ui/save-bar";
 import { Switch } from "../ui/switch";
-import { Textarea } from "../ui/textarea";
 import { ImageUploadField } from "./image-upload-field";
 
-const ICON_OPTIONS = [
-  "wrench",
-  "gauge",
-  "shield-check",
-  "car",
-  "wheat",
-  "coffee",
-  "spray-can",
-  "utensils",
-  "shopping-bag",
+const ICON_OPTIONS: Array<{ id: string; label: string; icon: LucideIcon }> = [
+  { id: "wrench", label: "Wrench", icon: Wrench },
+  { id: "gauge", label: "Gauge", icon: Gauge },
+  { id: "shield-check", label: "Shield", icon: ShieldCheck },
+  { id: "car", label: "Car", icon: Car },
+  { id: "wheat", label: "Wheat", icon: Wheat },
+  { id: "coffee", label: "Coffee", icon: Coffee },
+  { id: "spray-can", label: "Spray", icon: SprayCan },
+  { id: "utensils", label: "Utensils", icon: Utensils },
+  { id: "shopping-bag", label: "Bag", icon: ShoppingBag },
 ];
 
 function padExamples(existing: WhatWeDoExample[] | undefined): WhatWeDoExample[] {
@@ -62,18 +75,44 @@ function i18nVal(en: string, ne: string): Record<string, string> | undefined {
   return { en: e, ne: n };
 }
 
+function prefillBody(
+  sectionBody: Record<string, string> | undefined,
+  legacyBody: Record<string, string> | undefined,
+  lang: "en" | "ne",
+): string {
+  const secVal = sectionBody?.[lang];
+  if (secVal !== undefined && secVal.trim() !== "") return secVal;
+  if (sectionBody === undefined || secVal === undefined) {
+    return legacyBody?.[lang] ?? "";
+  }
+  return secVal;
+}
+
 export function TemplateSectionsEditor({
   shop,
+  enableNepali = true,
   canEdit,
   isSaving,
   onSave,
+  onDirtyChange,
 }: {
   shop: ShopRecord;
+  enableNepali?: boolean;
   canEdit: boolean;
   isSaving: boolean;
   onSave: (patch: UpdateShopInput) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const isTracking = shop.templateType === "TRACKING";
+
+  // Collapsible section cards
+  const [whatCardOpen, setWhatCardOpen] = useState(true);
+  const [storyCardOpen, setStoryCardOpen] = useState(true);
+  const [howCardOpen, setHowCardOpen] = useState(true);
+
+  // Collapsed examples / steps by default
+  const [expandedExample, setExpandedExample] = useState<number | null>(null);
+  const [expandedStep, setExpandedStep] = useState<number | null>(null);
 
   // How tracking works
   const [howVisible, setHowVisible] = useState(shop.howTrackingWorksSection?.visible ?? true);
@@ -87,11 +126,11 @@ export function TemplateSectionsEditor({
   const [whatVisible, setWhatVisible] = useState(shop.whatWeDoSection?.visible ?? true);
   const [whatHeadingEn, setWhatHeadingEn] = useState(shop.whatWeDoSection?.heading?.en ?? "");
   const [whatHeadingNe, setWhatHeadingNe] = useState(shop.whatWeDoSection?.heading?.ne ?? "");
-  const [whatBodyEn, setWhatBodyEn] = useState(
-    shop.whatWeDoSection?.body?.en ?? shop.whatWeDo?.en ?? "",
+  const [whatBodyEn, setWhatBodyEn] = useState(() =>
+    prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "en"),
   );
-  const [whatBodyNe, setWhatBodyNe] = useState(
-    shop.whatWeDoSection?.body?.ne ?? shop.whatWeDo?.ne ?? "",
+  const [whatBodyNe, setWhatBodyNe] = useState(() =>
+    prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "ne"),
   );
   const [examples, setExamples] = useState<WhatWeDoExample[]>(() =>
     padExamples(shop.whatWeDoSection?.examples),
@@ -101,15 +140,90 @@ export function TemplateSectionsEditor({
   const [storyVisible, setStoryVisible] = useState(shop.ourStorySection?.visible ?? true);
   const [storyHeadingEn, setStoryHeadingEn] = useState(shop.ourStorySection?.heading?.en ?? "");
   const [storyHeadingNe, setStoryHeadingNe] = useState(shop.ourStorySection?.heading?.ne ?? "");
-  const [storyBodyEn, setStoryBodyEn] = useState(
-    shop.ourStorySection?.body?.en ?? shop.story?.en ?? "",
+  const [storyBodyEn, setStoryBodyEn] = useState(() =>
+    prefillBody(shop.ourStorySection?.body, shop.story, "en"),
   );
-  const [storyBodyNe, setStoryBodyNe] = useState(
-    shop.ourStorySection?.body?.ne ?? shop.story?.ne ?? "",
+  const [storyBodyNe, setStoryBodyNe] = useState(() =>
+    prefillBody(shop.ourStorySection?.body, shop.story, "ne"),
   );
   const [storyImageUrl, setStoryImageUrl] = useState(shop.ourStorySection?.imageUrl ?? "");
   const [storyBtnEn, setStoryBtnEn] = useState(shop.ourStorySection?.buttonLabel?.en ?? "");
   const [storyBtnNe, setStoryBtnNe] = useState(shop.ourStorySection?.buttonLabel?.ne ?? "");
+
+  const resetFromShop = () => {
+    setHowVisible(shop.howTrackingWorksSection?.visible ?? true);
+    setHowHeadingEn(shop.howTrackingWorksSection?.heading?.en ?? "");
+    setHowHeadingNe(shop.howTrackingWorksSection?.heading?.ne ?? "");
+    setHowSteps(padSteps(shop.howTrackingWorksSection?.steps));
+
+    setWhatVisible(shop.whatWeDoSection?.visible ?? true);
+    setWhatHeadingEn(shop.whatWeDoSection?.heading?.en ?? "");
+    setWhatHeadingNe(shop.whatWeDoSection?.heading?.ne ?? "");
+    setWhatBodyEn(prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "en"));
+    setWhatBodyNe(prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "ne"));
+    setExamples(padExamples(shop.whatWeDoSection?.examples));
+
+    setStoryVisible(shop.ourStorySection?.visible ?? true);
+    setStoryHeadingEn(shop.ourStorySection?.heading?.en ?? "");
+    setStoryHeadingNe(shop.ourStorySection?.heading?.ne ?? "");
+    setStoryBodyEn(prefillBody(shop.ourStorySection?.body, shop.story, "en"));
+    setStoryBodyNe(prefillBody(shop.ourStorySection?.body, shop.story, "ne"));
+    setStoryImageUrl(shop.ourStorySection?.imageUrl ?? "");
+    setStoryBtnEn(shop.ourStorySection?.buttonLabel?.en ?? "");
+    setStoryBtnNe(shop.ourStorySection?.buttonLabel?.ne ?? "");
+  };
+
+  const initialSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        howVisible: shop.howTrackingWorksSection?.visible ?? true,
+        howHeadingEn: shop.howTrackingWorksSection?.heading?.en ?? "",
+        howHeadingNe: shop.howTrackingWorksSection?.heading?.ne ?? "",
+        howSteps: padSteps(shop.howTrackingWorksSection?.steps),
+        whatVisible: shop.whatWeDoSection?.visible ?? true,
+        whatHeadingEn: shop.whatWeDoSection?.heading?.en ?? "",
+        whatHeadingNe: shop.whatWeDoSection?.heading?.ne ?? "",
+        whatBodyEn: prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "en"),
+        whatBodyNe: prefillBody(shop.whatWeDoSection?.body, shop.whatWeDo, "ne"),
+        examples: padExamples(shop.whatWeDoSection?.examples),
+        storyVisible: shop.ourStorySection?.visible ?? true,
+        storyHeadingEn: shop.ourStorySection?.heading?.en ?? "",
+        storyHeadingNe: shop.ourStorySection?.heading?.ne ?? "",
+        storyBodyEn: prefillBody(shop.ourStorySection?.body, shop.story, "en"),
+        storyBodyNe: prefillBody(shop.ourStorySection?.body, shop.story, "ne"),
+        storyImageUrl: shop.ourStorySection?.imageUrl ?? "",
+        storyBtnEn: shop.ourStorySection?.buttonLabel?.en ?? "",
+        storyBtnNe: shop.ourStorySection?.buttonLabel?.ne ?? "",
+      }),
+    [shop],
+  );
+
+  const currentSnapshot = JSON.stringify({
+    howVisible,
+    howHeadingEn,
+    howHeadingNe,
+    howSteps,
+    whatVisible,
+    whatHeadingEn,
+    whatHeadingNe,
+    whatBodyEn,
+    whatBodyNe,
+    examples,
+    storyVisible,
+    storyHeadingEn,
+    storyHeadingNe,
+    storyBodyEn,
+    storyBodyNe,
+    storyImageUrl,
+    storyBtnEn,
+    storyBtnNe,
+  });
+
+  const isDirty = canEdit && currentSnapshot !== initialSnapshot;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -117,7 +231,7 @@ export function TemplateSectionsEditor({
     const whatWeDoSection: WhatWeDoSection = {
       visible: whatVisible,
       heading: i18nVal(whatHeadingEn, whatHeadingNe),
-      body: i18nVal(whatBodyEn, whatBodyNe),
+      body: { en: whatBodyEn.trim(), ne: whatBodyNe.trim() },
       examples: examples
         .filter((ex) => ex.title.en?.trim() || ex.title.ne?.trim())
         .map((ex, idx) => ({
@@ -134,7 +248,7 @@ export function TemplateSectionsEditor({
     const ourStorySection: OurStorySection = {
       visible: storyVisible,
       heading: i18nVal(storyHeadingEn, storyHeadingNe),
-      body: i18nVal(storyBodyEn, storyBodyNe),
+      body: { en: storyBodyEn.trim(), ne: storyBodyNe.trim() },
       ...(storyImageUrl.trim() ? { imageUrl: storyImageUrl.trim() } : {}),
       buttonLabel: i18nVal(storyBtnEn, storyBtnNe),
     };
@@ -164,327 +278,413 @@ export function TemplateSectionsEditor({
   };
 
   return (
-    <Card>
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {isTracking ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {isTracking ? (
+        <Card className="space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setHowCardOpen((prev) => !prev)}
+              aria-expanded={howCardOpen}
+              className="flex min-h-11 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {howCardOpen ? (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              )}
               <div>
-                <h3 className="text-base font-semibold text-foreground">How tracking works</h3>
+                <h2 className="font-heading text-lg font-semibold text-foreground">
+                  How tracking works
+                </h2>
                 <p className="text-xs text-muted-foreground">
                   3 short steps shown below the tracking lookup hero.
                 </p>
               </div>
-              <Switch checked={howVisible} onChange={setHowVisible} label="Show section" />
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Input
-                label="Section heading (English)"
-                value={howHeadingEn}
-                onChange={(e) => setHowHeadingEn(e.target.value)}
-                placeholder="How tracking works"
-              />
-              <Input
-                label="Section heading (Nepali)"
-                value={howHeadingNe}
-                onChange={(e) => setHowHeadingNe(e.target.value)}
-                placeholder="ट्र्याकिङ कसरी काम गर्छ"
-              />
-            </div>
-            <div className="space-y-3">
-              {howSteps.map((step, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-3 rounded-xl border border-border bg-background p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-foreground">Step {idx + 1}</span>
-                    <Switch
-                      checked={step.visible}
-                      onChange={(checked) =>
-                        setHowSteps((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, visible: checked } : item)),
-                        )
-                      }
-                      label="Show step"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <Input
-                      label="Title (English)"
-                      value={step.title.en ?? ""}
-                      onChange={(e) =>
-                        setHowSteps((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, title: { ...item.title, en: e.target.value } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      label="Title (Nepali)"
-                      value={step.title.ne ?? ""}
-                      onChange={(e) =>
-                        setHowSteps((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, title: { ...item.title, ne: e.target.value } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      label="Description (English)"
-                      value={step.subtitle.en ?? ""}
-                      onChange={(e) =>
-                        setHowSteps((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, subtitle: { ...item.subtitle, en: e.target.value } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      label="Description (Nepali)"
-                      value={step.subtitle.ne ?? ""}
-                      onChange={(e) =>
-                        setHowSteps((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, subtitle: { ...item.subtitle, ne: e.target.value } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
-            <div>
-              <h3 className="text-base font-semibold text-foreground">What we do</h3>
-              <p className="text-xs text-muted-foreground">
-                Overview text on the left and up to 3 linked service examples on the right.
-              </p>
-            </div>
-            <Switch checked={whatVisible} onChange={setWhatVisible} label="Show section" />
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input
-              label="Section heading (English)"
-              value={whatHeadingEn}
-              onChange={(e) => setWhatHeadingEn(e.target.value)}
-              placeholder="What we do"
-            />
-            <Input
-              label="Section heading (Nepali)"
-              value={whatHeadingNe}
-              onChange={(e) => setWhatHeadingNe(e.target.value)}
-              placeholder="हामी के गर्छौँ"
-            />
-            <Textarea
-              label="Body text (English)"
-              value={whatBodyEn}
-              onChange={(e) => setWhatBodyEn(e.target.value)}
-            />
-            <Textarea
-              label="Body text (Nepali)"
-              value={whatBodyNe}
-              onChange={(e) => setWhatBodyNe(e.target.value)}
-            />
+            </button>
+            <Switch checked={howVisible} onChange={setHowVisible} label="Visible" />
           </div>
 
-          <div className="space-y-3">
-            {examples.map((ex, idx) => (
-              <div
-                key={idx}
-                className="space-y-3 rounded-xl border border-border bg-background p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-foreground">Example {idx + 1}</span>
-                  <Switch
-                    checked={ex.visible}
-                    onChange={(checked) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, visible: checked } : item)),
-                      )
-                    }
-                    label="Show example"
-                  />
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <Input
-                    label="Title (English)"
-                    value={ex.title.en ?? ""}
-                    onChange={(e) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, title: { ...item.title, en: e.target.value } }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    label="Title (Nepali)"
-                    value={ex.title.ne ?? ""}
-                    onChange={(e) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, title: { ...item.title, ne: e.target.value } }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    label="Subtitle (English)"
-                    value={ex.subtitle.en ?? ""}
-                    onChange={(e) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, subtitle: { ...item.subtitle, en: e.target.value } }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    label="Subtitle (Nepali)"
-                    value={ex.subtitle.ne ?? ""}
-                    onChange={(e) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, subtitle: { ...item.subtitle, ne: e.target.value } }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor={`ex-icon-${idx}`}
-                      className="block text-sm font-medium text-foreground"
-                    >
-                      Icon
-                    </label>
-                    <select
-                      id={`ex-icon-${idx}`}
-                      value={ex.icon ?? "wrench"}
-                      onChange={(e) =>
-                        setExamples((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, icon: e.target.value } : item,
-                          ),
-                        )
-                      }
-                      className="min-h-11 w-full rounded-[10px] border border-input bg-card px-3.5 py-2 text-base text-foreground"
-                    >
-                      {ICON_OPTIONS.map((icon) => (
-                        <option key={icon} value={icon}>
-                          {icon}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <ImageUploadField
-                    label="Image URL (optional)"
-                    value={ex.imageUrl ?? ""}
-                    onChange={(url) =>
-                      setExamples((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, imageUrl: url } : item)),
-                      )
-                    }
-                    previewAlt={`Example ${idx + 1} preview`}
-                    previewClassName="aspect-[4/3] w-32"
-                  />
-                </div>
+          {howCardOpen ? (
+            <div className="space-y-4 border-t border-border pt-4">
+              <LocalizedField
+                label="Section heading"
+                enValue={howHeadingEn}
+                neValue={howHeadingNe}
+                onEnChange={setHowHeadingEn}
+                onNeChange={setHowHeadingNe}
+                enableNepali={enableNepali}
+                placeholderEn="How tracking works"
+                placeholderNe="ट्र्याकिङ कसरी काम गर्छ"
+              />
+              <div className="space-y-2">
+                {howSteps.map((step, idx) => {
+                  const open = expandedStep === idx;
+                  return (
+                    <div key={idx} className="rounded-xl border border-border bg-background">
+                      <div className="flex items-center justify-between gap-2 px-4 py-2">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedStep(open ? null : idx)}
+                          aria-expanded={open}
+                          className="flex min-h-11 flex-1 items-center gap-2 text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {open ? (
+                            <ChevronDown
+                              className="h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <ChevronRight
+                              className="h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            Step {idx + 1}
+                            {step.title.en ? ` — ${step.title.en}` : ""}
+                          </span>
+                        </button>
+                        <Switch
+                          checked={step.visible}
+                          onChange={(checked) =>
+                            setHowSteps((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, visible: checked } : item,
+                              ),
+                            )
+                          }
+                          label="Show"
+                        />
+                      </div>
+                      {open ? (
+                        <div className="space-y-3 border-t border-border p-4">
+                          <LocalizedField
+                            label="Title"
+                            enValue={step.title.en ?? ""}
+                            neValue={step.title.ne ?? ""}
+                            onEnChange={(val) =>
+                              setHowSteps((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, title: { ...item.title, en: val } } : item,
+                                ),
+                              )
+                            }
+                            onNeChange={(val) =>
+                              setHowSteps((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, title: { ...item.title, ne: val } } : item,
+                                ),
+                              )
+                            }
+                            enableNepali={enableNepali}
+                          />
+                          <LocalizedField
+                            label="Description"
+                            enValue={step.subtitle.en ?? ""}
+                            neValue={step.subtitle.ne ?? ""}
+                            onEnChange={(val) =>
+                              setHowSteps((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, subtitle: { ...item.subtitle, en: val } }
+                                    : item,
+                                ),
+                              )
+                            }
+                            onNeChange={(val) =>
+                              setHowSteps((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, subtitle: { ...item.subtitle, ne: val } }
+                                    : item,
+                                ),
+                              )
+                            }
+                            enableNepali={enableNepali}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
 
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+      {/* What we do */}
+      <Card className="space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setWhatCardOpen((prev) => !prev)}
+            aria-expanded={whatCardOpen}
+            className="flex min-h-11 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {whatCardOpen ? (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            )}
             <div>
-              <h3 className="text-base font-semibold text-foreground">Our story</h3>
+              <h2 className="font-heading text-lg font-semibold text-foreground">What we do</h2>
               <p className="text-xs text-muted-foreground">
-                Story text, photo URL, and CTA button label.
+                Description and up to 3 highlighted service or product examples.
               </p>
             </div>
-            <Switch checked={storyVisible} onChange={setStoryVisible} label="Show section" />
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input
-              label="Section heading (English)"
-              value={storyHeadingEn}
-              onChange={(e) => setStoryHeadingEn(e.target.value)}
-              placeholder="Our story"
-            />
-            <Input
-              label="Section heading (Nepali)"
-              value={storyHeadingNe}
-              onChange={(e) => setStoryHeadingNe(e.target.value)}
-              placeholder="हाम्रो कथा"
-            />
-            <Textarea
-              label="Story body (English)"
-              value={storyBodyEn}
-              onChange={(e) => setStoryBodyEn(e.target.value)}
-            />
-            <Textarea
-              label="Story body (Nepali)"
-              value={storyBodyNe}
-              onChange={(e) => setStoryBodyNe(e.target.value)}
-            />
-            <div className="md:col-span-2">
-              <ImageUploadField
-                label="Story photo URL"
-                value={storyImageUrl}
-                onChange={setStoryImageUrl}
-                previewAlt="Story preview"
-                previewClassName="aspect-[16/10] w-full max-w-xs"
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Input
-                label="Button label (English)"
-                value={storyBtnEn}
-                onChange={(e) => setStoryBtnEn(e.target.value)}
-                placeholder={isTracking ? "Track my order" : "View items"}
-              />
-              <Input
-                label="Button label (Nepali)"
-                value={storyBtnNe}
-                onChange={(e) => setStoryBtnNe(e.target.value)}
-                placeholder={isTracking ? "मेरो अर्डर ट्र्याक गर्नुहोस्" : "सामान हेर्नुहोस्"}
-              />
-            </div>
-          </div>
+          </button>
+          <Switch checked={whatVisible} onChange={setWhatVisible} label="Visible" />
         </div>
 
-        {canEdit ? (
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save sections"}
-            </Button>
+        {whatCardOpen ? (
+          <div className="space-y-4 border-t border-border pt-4">
+            <LocalizedField
+              label="Section heading"
+              enValue={whatHeadingEn}
+              neValue={whatHeadingNe}
+              onEnChange={setWhatHeadingEn}
+              onNeChange={setWhatHeadingNe}
+              enableNepali={enableNepali}
+              placeholderEn="What we do"
+              placeholderNe="हामी के गर्छौँ"
+            />
+            <LocalizedField
+              label="Description"
+              multiline
+              enValue={whatBodyEn}
+              neValue={whatBodyNe}
+              onEnChange={setWhatBodyEn}
+              onNeChange={setWhatBodyNe}
+              enableNepali={enableNepali}
+            />
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">Featured examples (up to 3)</p>
+              {examples.map((ex, idx) => {
+                const open = expandedExample === idx;
+                const IconComp = ICON_OPTIONS.find((opt) => opt.id === ex.icon)?.icon ?? Wrench;
+                return (
+                  <div key={idx} className="rounded-xl border border-border bg-background">
+                    <div className="flex items-center justify-between gap-2 px-4 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedExample(open ? null : idx)}
+                        aria-expanded={open}
+                        className="flex min-h-11 flex-1 items-center gap-2.5 text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {open ? (
+                          <ChevronDown
+                            className="h-4 w-4 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronRight
+                            className="h-4 w-4 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <IconComp className="h-4 w-4 text-primary-text" aria-hidden="true" />
+                        <span>
+                          Example {idx + 1}
+                          {ex.title.en ? ` — ${ex.title.en}` : ""}
+                        </span>
+                      </button>
+                      <Switch
+                        checked={ex.visible}
+                        onChange={(checked) =>
+                          setExamples((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, visible: checked } : item,
+                            ),
+                          )
+                        }
+                        label="Show"
+                      />
+                    </div>
+
+                    {open ? (
+                      <div className="space-y-4 border-t border-border p-4">
+                        <div className="space-y-2">
+                          <span className="block text-sm font-medium text-foreground">Icon</span>
+                          <div className="flex flex-wrap gap-2">
+                            {ICON_OPTIONS.map((opt) => {
+                              const OptIcon = opt.icon;
+                              const selected = (ex.icon ?? "wrench") === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  title={opt.label}
+                                  onClick={() =>
+                                    setExamples((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, icon: opt.id } : item,
+                                      ),
+                                    )
+                                  }
+                                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
+                                    selected
+                                      ? "border-primary bg-accent-surface text-primary-text"
+                                      : "border-border bg-card text-foreground hover:bg-muted"
+                                  }`}
+                                >
+                                  <OptIcon className="h-4 w-4" aria-hidden="true" />
+                                  <span>{opt.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <LocalizedField
+                          label="Title"
+                          enValue={ex.title.en ?? ""}
+                          neValue={ex.title.ne ?? ""}
+                          onEnChange={(val) =>
+                            setExamples((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, title: { ...item.title, en: val } } : item,
+                              ),
+                            )
+                          }
+                          onNeChange={(val) =>
+                            setExamples((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, title: { ...item.title, ne: val } } : item,
+                              ),
+                            )
+                          }
+                          enableNepali={enableNepali}
+                        />
+
+                        <LocalizedField
+                          label="Subtitle"
+                          enValue={ex.subtitle.en ?? ""}
+                          neValue={ex.subtitle.ne ?? ""}
+                          onEnChange={(val) =>
+                            setExamples((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? { ...item, subtitle: { ...item.subtitle, en: val } }
+                                  : item,
+                              ),
+                            )
+                          }
+                          onNeChange={(val) =>
+                            setExamples((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? { ...item, subtitle: { ...item.subtitle, ne: val } }
+                                  : item,
+                              ),
+                            )
+                          }
+                          enableNepali={enableNepali}
+                        />
+
+                        <ImageUploadField
+                          label="Example image (optional)"
+                          value={ex.imageUrl ?? ""}
+                          onChange={(nextUrl) =>
+                            setExamples((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, imageUrl: nextUrl } : item,
+                              ),
+                            )
+                          }
+                          previewAlt={`Example ${idx + 1} preview`}
+                          previewClassName="aspect-square w-20"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : null}
-      </form>
-    </Card>
+      </Card>
+
+      {/* Our story */}
+      <Card className="space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setStoryCardOpen((prev) => !prev)}
+            aria-expanded={storyCardOpen}
+            className="flex min-h-11 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {storyCardOpen ? (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            )}
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-foreground">Our story</h2>
+              <p className="text-xs text-muted-foreground">
+                Shop background story, optional photo, and primary call-to-action label.
+              </p>
+            </div>
+          </button>
+          <Switch checked={storyVisible} onChange={setStoryVisible} label="Visible" />
+        </div>
+
+        {storyCardOpen ? (
+          <div className="space-y-4 border-t border-border pt-4">
+            <LocalizedField
+              label="Section heading"
+              enValue={storyHeadingEn}
+              neValue={storyHeadingNe}
+              onEnChange={setStoryHeadingEn}
+              onNeChange={setStoryHeadingNe}
+              enableNepali={enableNepali}
+              placeholderEn="Our story"
+              placeholderNe="हाम्रो कथा"
+            />
+            <LocalizedField
+              label="Story"
+              multiline
+              enValue={storyBodyEn}
+              neValue={storyBodyNe}
+              onEnChange={setStoryBodyEn}
+              onNeChange={setStoryBodyNe}
+              enableNepali={enableNepali}
+            />
+            <LocalizedField
+              label="Button label"
+              enValue={storyBtnEn}
+              neValue={storyBtnNe}
+              onEnChange={setStoryBtnEn}
+              onNeChange={setStoryBtnNe}
+              enableNepali={enableNepali}
+              placeholderEn={
+                isTracking
+                  ? "Track my order"
+                  : shop.templateType === "MENU_QR"
+                    ? "View menu"
+                    : "View items"
+              }
+            />
+            <ImageUploadField
+              label="Story photo (optional)"
+              value={storyImageUrl}
+              onChange={setStoryImageUrl}
+              previewAlt="Our story preview"
+              previewClassName="aspect-[4/3] w-40"
+            />
+          </div>
+        ) : null}
+      </Card>
+
+      <SaveBar
+        dirty={isDirty}
+        isPending={isSaving}
+        onDiscard={resetFromShop}
+        saveLabel="Save sections"
+      />
+    </form>
   );
 }

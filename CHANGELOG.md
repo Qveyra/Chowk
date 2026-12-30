@@ -6,6 +6,7 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- Redesigned superadmin shell (`SuperadminShell`, `CommandPalette` with `Ctrl+K`/debounced/abortable shop search, collapsible icon sidebar with `localStorage` persistence, sticky 64px navbar with breadcrumbs, slim footer with `package.json` version and non-prod env badge), URL-synced filters on `/superadmin/shops` and `/superadmin/users`, and permission-gated `/superadmin` dashboard with independent stat cards, recent shops table, needs attention panel, and quick actions.
 - Branded `PageLoader` component and route-level `loading.tsx` boundaries for `/login`, `/register`, `/admin`, and `/superadmin`, plus pre-render session/redirect/settings guards so `/login`, `/register`, and `AdminShell` complete auth checks and redirects before revealing forms or workspace UI.
 - Local-disk image upload support (`UploadsModule`, `POST /api/v1/uploads/images`, `GET /api/v1/uploads/:folder/:filename`, `UPLOAD_DIR`/`PUBLIC_API_URL`) and reusable `ImageUploadField` wired into shop logo/hero, template sections, catalog items, and superadmin ads.
 - TrackIt API integration for `TRACKING` shops: encrypted per-shop `trackitOrgSlug` and `trackitApiKey` configuration in `/admin` and `/superadmin` (`ShopProfileEditor`), server-side proxy in `TrackingService.publicTrack`, and `TRACKIT_API_URL` / `TRACKIT_ENCRYPTION_KEY` config.

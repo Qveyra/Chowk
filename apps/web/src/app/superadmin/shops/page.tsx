@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BUSINESS_TYPES, ShopStatus, TemplateType } from "@chowk/shared";
 import { Badge, type BadgeVariant } from "../../../components/ui/badge";
@@ -9,6 +10,7 @@ import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { Input } from "../../../components/ui/input";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Pagination } from "../../../components/ui/pagination";
 import { Select } from "../../../components/ui/select";
 import { Spinner } from "../../../components/ui/spinner";
@@ -22,22 +24,80 @@ const STATUS_BADGE: Record<`${ShopStatus}`, BadgeVariant> = {
   SUSPENDED: "danger",
 };
 
-export default function SuperadminShopsPage() {
+const VALID_STATUSES = new Set<string>(Object.values(ShopStatus));
+const VALID_TEMPLATES = new Set<string>(Object.values(TemplateType));
+const VALID_BUSINESS_TYPES = new Set<string>(BUSINESS_TYPES);
+
+function parsePositiveInt(raw: string | null, fallback = 1): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
+
+function SuperadminShopsContent() {
   const { authedFetch, hasPermission } = useAuth();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [templateType, setTemplateType] = useState("");
-  const [businessType, setBusinessType] = useState("");
-  const [page, setPage] = useState(1);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const rawStatus = searchParams.get("status") ?? "";
+  const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "";
+
+  const rawTemplate = searchParams.get("templateType") ?? "";
+  const templateType = VALID_TEMPLATES.has(rawTemplate) ? rawTemplate : "";
+
+  const rawBusiness = searchParams.get("businessType") ?? "";
+  const businessType = VALID_BUSINESS_TYPES.has(rawBusiness) ? rawBusiness : "";
+
+  const urlQ = searchParams.get("q") ?? "";
+  const page = parsePositiveInt(searchParams.get("page"), 1);
+
+  const [qInput, setQInput] = useState(urlQ);
+
+  useEffect(() => {
+    setQInput(urlQ);
+  }, [urlQ]);
+
+  const updateUrl = (
+    updates: Record<string, string | number | null>,
+    mode: "push" | "replace" = "push",
+  ) => {
+    const next = new URLSearchParams();
+    const merged: Record<string, string> = {
+      q: urlQ,
+      status,
+      templateType,
+      businessType,
+      page: String(page),
+    };
+    for (const [k, v] of Object.entries(updates)) {
+      if (v === null || v === "" || (k === "page" && Number(v) <= 1)) {
+        delete merged[k];
+      } else {
+        merged[k] = String(v);
+      }
+    }
+    for (const [k, v] of Object.entries(merged)) {
+      if (v && !(k === "page" && v === "1")) {
+        next.set(k, v);
+      }
+    }
+    const qs = next.toString();
+    const target = qs ? `/superadmin/shops?${qs}` : "/superadmin/shops";
+    if (mode === "replace") {
+      router.replace(target);
+    } else {
+      router.push(target);
+    }
+  };
 
   const params = new URLSearchParams({ page: String(page), limit: "20" });
-  if (q.trim()) params.set("q", q.trim());
+  if (urlQ.trim()) params.set("q", urlQ.trim());
   if (status) params.set("status", status);
   if (templateType) params.set("templateType", templateType);
   if (businessType) params.set("businessType", businessType);
 
   const shopsQuery = useQuery({
-    queryKey: ["superadmin", "shops", q, status, templateType, businessType, page],
+    queryKey: ["superadmin", "shops", urlQ, status, templateType, businessType, page],
     enabled: hasPermission("shops:read"),
     queryFn: () => authedFetch<ShopRecord[]>(`shops?${params.toString()}`),
   });
@@ -64,19 +124,17 @@ export default function SuperadminShopsPage() {
           <Input
             label="Search"
             placeholder="Name or slug"
-            value={q}
+            value={qInput}
             onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
+              const val = e.target.value;
+              setQInput(val);
+              updateUrl({ q: val.trim() ? val : null, page: 1 }, "replace");
             }}
           />
           <Select
             label="Status"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
             options={[
               { value: "", label: "All statuses" },
               ...Object.values(ShopStatus).map((s) => ({ value: s, label: s })),
@@ -85,10 +143,7 @@ export default function SuperadminShopsPage() {
           <Select
             label="Template"
             value={templateType}
-            onChange={(e) => {
-              setTemplateType(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrl({ templateType: e.target.value || null, page: 1 })}
             options={[
               { value: "", label: "All templates" },
               ...Object.values(TemplateType).map((t) => ({ value: t, label: t })),
@@ -97,10 +152,7 @@ export default function SuperadminShopsPage() {
           <Select
             label="Business type"
             value={businessType}
-            onChange={(e) => {
-              setBusinessType(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrl({ businessType: e.target.value || null, page: 1 })}
             options={[
               { value: "", label: "All business types" },
               ...BUSINESS_TYPES.map((b) => ({ value: b, label: b })),
@@ -167,10 +219,22 @@ export default function SuperadminShopsPage() {
           </Table>
 
           {meta ? (
-            <Pagination page={meta.page} totalPages={meta.totalPages} onPageChange={setPage} />
+            <Pagination
+              page={meta.page}
+              totalPages={meta.totalPages}
+              onPageChange={(nextPage) => updateUrl({ page: nextPage })}
+            />
           ) : null}
         </>
       )}
     </div>
+  );
+}
+
+export default function SuperadminShopsPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading shops..." fullScreen={false} />}>
+      <SuperadminShopsContent />
+    </Suspense>
   );
 }

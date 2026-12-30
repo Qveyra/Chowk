@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserStatus, type PermissionDto, type RoleDto, type UserDto } from "@chowk/shared";
 import { Badge, type BadgeVariant } from "../../../components/ui/badge";
@@ -9,6 +10,7 @@ import { Card } from "../../../components/ui/card";
 import { ConfirmDialog, Dialog } from "../../../components/ui/dialog";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { Input } from "../../../components/ui/input";
+import { PageLoader } from "../../../components/ui/page-loader";
 import { Pagination } from "../../../components/ui/pagination";
 import { Select } from "../../../components/ui/select";
 import { Spinner } from "../../../components/ui/spinner";
@@ -26,8 +28,19 @@ const STATUS_BADGE: Record<`${UserStatus}`, BadgeVariant> = {
   DISABLED: "danger",
 };
 
-export default function SuperadminUsersPage() {
+const VALID_USER_STATUSES = new Set<string>(Object.values(UserStatus));
+const VALID_TABS = new Set<string>(["all", "pending"]);
+
+function parsePositiveInt(raw: string | null, fallback = 1): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
+
+function SuperadminUsersContent() {
   const { authedFetch, hasPermission } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -38,11 +51,45 @@ export default function SuperadminUsersPage() {
   const canAssignRoles = hasPermission("users:assign-roles");
   const canAssignPerms = hasPermission("users:assign-permissions");
 
-  const [tab, setTab] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [shopFilter, setShopFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const rawTab = searchParams.get("tab") ?? "all";
+  const tab = VALID_TABS.has(rawTab) ? rawTab : "all";
+
+  const rawStatus = searchParams.get("status") ?? "";
+  const statusFilter = VALID_USER_STATUSES.has(rawStatus) ? rawStatus : "";
+
+  const roleFilter = searchParams.get("role") ?? "";
+  const shopFilter = searchParams.get("shopId") ?? "";
+  const page = parsePositiveInt(searchParams.get("page"), 1);
+
+  const updateUrl = (updates: Record<string, string | number | null>) => {
+    const next = new URLSearchParams();
+    const merged: Record<string, string> = {
+      tab,
+      status: statusFilter,
+      role: roleFilter,
+      shopId: shopFilter,
+      page: String(page),
+    };
+    for (const [k, v] of Object.entries(updates)) {
+      if (
+        v === null ||
+        v === "" ||
+        (k === "tab" && v === "all") ||
+        (k === "page" && Number(v) <= 1)
+      ) {
+        delete merged[k];
+      } else {
+        merged[k] = String(v);
+      }
+    }
+    for (const [k, v] of Object.entries(merged)) {
+      if (v && !(k === "tab" && v === "all") && !(k === "page" && v === "1")) {
+        next.set(k, v);
+      }
+    }
+    const qs = next.toString();
+    router.push(qs ? `/superadmin/users?${qs}` : "/superadmin/users");
+  };
 
   // Create user dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -293,10 +340,9 @@ export default function SuperadminUsersPage() {
           { id: "pending", label: "Pending" },
         ]}
         activeTab={tab}
-        onChange={(next) => {
-          setTab(next);
-          setPage(1);
-        }}
+        onChange={(next) =>
+          updateUrl({ tab: next, status: next === "pending" ? null : statusFilter, page: 1 })
+        }
       />
 
       <Card>
@@ -305,10 +351,7 @@ export default function SuperadminUsersPage() {
             <Select
               label="Status"
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => updateUrl({ status: e.target.value || null, page: 1 })}
               options={[
                 { value: "", label: "All statuses" },
                 ...Object.values(UserStatus).map((s) => ({ value: s, label: s })),
@@ -318,10 +361,7 @@ export default function SuperadminUsersPage() {
           <Select
             label="Role"
             value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrl({ role: e.target.value || null, page: 1 })}
             options={[
               { value: "", label: "All roles" },
               ...roles.map((r) => ({ value: r.id, label: r.name })),
@@ -330,10 +370,7 @@ export default function SuperadminUsersPage() {
           <Select
             label="Shop"
             value={shopFilter}
-            onChange={(e) => {
-              setShopFilter(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrl({ shopId: e.target.value || null, page: 1 })}
             options={[
               { value: "", label: "All shops" },
               ...shops.map((s) => ({ value: s._id, label: s.name.en })),
@@ -410,7 +447,11 @@ export default function SuperadminUsersPage() {
           </Table>
 
           {meta ? (
-            <Pagination page={meta.page} totalPages={meta.totalPages} onPageChange={setPage} />
+            <Pagination
+              page={meta.page}
+              totalPages={meta.totalPages}
+              onPageChange={(nextPage) => updateUrl({ page: nextPage })}
+            />
           ) : null}
         </>
       )}
@@ -690,5 +731,13 @@ export default function SuperadminUsersPage() {
         isPending={deleteMutation.isPending}
       />
     </div>
+  );
+}
+
+export default function SuperadminUsersPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading users..." fullScreen={false} />}>
+      <SuperadminUsersContent />
+    </Suspense>
   );
 }

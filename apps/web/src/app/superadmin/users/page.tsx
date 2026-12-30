@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import {
@@ -21,6 +21,7 @@ import { Input } from "../../../components/ui/input";
 import { PageHeader } from "../../../components/ui/page-header";
 import { PageLoader } from "../../../components/ui/page-loader";
 import { RowActionsMenu } from "../../../components/ui/row-actions-menu";
+import { SearchableSelect } from "../../../components/ui/searchable-select";
 import { Select } from "../../../components/ui/select";
 import { Tabs } from "../../../components/ui/tabs";
 import { Textarea } from "../../../components/ui/textarea";
@@ -151,10 +152,22 @@ function SuperadminUsersContent() {
     queryFn: () => authedFetch<RoleDto[]>("roles"),
   });
 
+  const [shopSearch, setShopSearch] = useState("");
+  const [debouncedShopSearch, setDebouncedShopSearch] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedShopSearch(shopSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [shopSearch]);
+
   const shopsQuery = useQuery({
-    queryKey: ["superadmin", "shops", "for-users"],
+    queryKey: ["superadmin", "shops", "for-users", debouncedShopSearch],
     enabled: hasPermission("shops:read"),
-    queryFn: () => authedFetch<ShopRecord[]>("shops?limit=100"),
+    queryFn: () => {
+      const sp = new URLSearchParams({ limit: "20" });
+      if (debouncedShopSearch) sp.set("q", debouncedShopSearch);
+      return authedFetch<ShopRecord[]>(`shops?${sp.toString()}`);
+    },
   });
 
   const permissionsQuery = useQuery({
@@ -537,10 +550,14 @@ function SuperadminUsersContent() {
             ...roles.map((r) => ({ value: r.id, label: r.name })),
           ]}
         />
-        <Select
+        <SearchableSelect
           label="Shop"
           value={shopFilter}
-          onChange={(e) => updateUrl({ shopId: e.target.value || null, page: 1 })}
+          onChange={(nextShop) => updateUrl({ shopId: nextShop || null, page: 1 })}
+          searchQuery={shopSearch}
+          onSearchChange={setShopSearch}
+          isLoading={shopsQuery.isFetching}
+          searchPlaceholder="Search shops..."
           options={[
             { value: "", label: "All shops" },
             ...shops.map((s) => ({ value: s._id, label: s.name.en })),
@@ -670,13 +687,17 @@ function SuperadminUsersContent() {
           onChange={(e) => setCPassword(e.target.value)}
           error={cErrors.password}
         />
-        <Select
+        <SearchableSelect
           label="Shop (leave empty for Platform user)"
           value={cShopId}
-          onChange={(e) => {
-            setCShopId(e.target.value);
+          onChange={(nextShop) => {
+            setCShopId(nextShop);
             setCRoleIds([]);
           }}
+          searchQuery={shopSearch}
+          onSearchChange={setShopSearch}
+          isLoading={shopsQuery.isFetching}
+          searchPlaceholder="Search shops..."
           options={[
             { value: "", label: "Platform (no shop)" },
             ...shops.map((s) => ({ value: s._id, label: s.name.en })),
@@ -818,28 +839,29 @@ function SuperadminUsersContent() {
                             <span className="font-medium text-foreground">
                               {formatPermissionLabel(p.key)}
                             </span>
-                            <select
-                              aria-label={`Override ${formatPermissionLabel(p.key)}`}
-                              value={state}
-                              onChange={(ev) => {
-                                const v = ev.target.value;
-                                setEGrant((prev) =>
-                                  v === "grant"
-                                    ? [...prev.filter((x) => x !== p.key), p.key]
-                                    : prev.filter((x) => x !== p.key),
-                                );
-                                setEDeny((prev) =>
-                                  v === "deny"
-                                    ? [...prev.filter((x) => x !== p.key), p.key]
-                                    : prev.filter((x) => x !== p.key),
-                                );
-                              }}
-                              className="min-h-8 rounded-lg border border-border bg-card px-2 py-1 text-foreground"
-                            >
-                              <option value="inherit">Inherit</option>
-                              <option value="grant">Grant</option>
-                              <option value="deny">Deny</option>
-                            </select>
+                            <div className="w-32 shrink-0">
+                              <Select
+                                aria-label={`Override ${formatPermissionLabel(p.key)}`}
+                                value={state}
+                                onValueChange={(v) => {
+                                  setEGrant((prev) =>
+                                    v === "grant"
+                                      ? [...prev.filter((x) => x !== p.key), p.key]
+                                      : prev.filter((x) => x !== p.key),
+                                  );
+                                  setEDeny((prev) =>
+                                    v === "deny"
+                                      ? [...prev.filter((x) => x !== p.key), p.key]
+                                      : prev.filter((x) => x !== p.key),
+                                  );
+                                }}
+                                options={[
+                                  { value: "inherit", label: "Inherit" },
+                                  { value: "grant", label: "Grant" },
+                                  { value: "deny", label: "Deny" },
+                                ]}
+                              />
+                            </div>
                           </div>
                         );
                       })}
@@ -865,11 +887,15 @@ function SuperadminUsersContent() {
         submitLabel="Approve user"
         submitDisabled={!approveShopId || !approveRoleId}
       >
-        <Select
+        <SearchableSelect
           label="Assign shop"
           required
           value={approveShopId}
-          onChange={(e) => setApproveShopId(e.target.value)}
+          onChange={setApproveShopId}
+          searchQuery={shopSearch}
+          onSearchChange={setShopSearch}
+          isLoading={shopsQuery.isFetching}
+          searchPlaceholder="Search shops..."
           options={shops.map((s) => ({ value: s._id, label: `${s.name.en} (/${s.slug})` }))}
         />
         <Select

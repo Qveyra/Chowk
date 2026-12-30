@@ -24,6 +24,7 @@
 - [x] 6. Modals (user, role, ad): shared form dialog with field errors, scroll on small screens, unsaved warning. Permissions get plain labels and "select all" per group. Ad title uses `LocalizedField`, and end date must not precede start date.
 - [x] 7. Settings: use `FormSection` and `SaveBar`. Disable dependent switches with the reason (SMS needs phone numbers, OTP needs both). Move the `SMS_PROVIDER` note next to the SMS switch in plain words.
 - [x] 8. Against the real API, not mocks: clear a Sections body, save, reload the public page. Old text must not return. Also check the Contact map preview actually renders.
+- [x] 9. Replace native `<select>` everywhere with themed Radix `Select` (and `SearchableSelect` for server-searched shop pickers), plus split `test:responsive` per viewport to prevent 60s cumulative timeout.
 
 ## Decisions
 
@@ -36,4 +37,4 @@
 
 ## Next Step
 
-- All 8 tasks complete on `dev`. Ready for user review before merging.
+- All 9 tasks complete on `dev`. Ready for user review before merging.

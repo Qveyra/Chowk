@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test, expect } from "@playwright/test";
+
 const viewports = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
@@ -10,17 +11,12 @@ const viewports = [
   { width: 1920, height: 1080 },
 ];
 const routes = ["/", "/demo-shop", "/admin", "/superadmin"];
-test("responsive device matrix", async ({ page }) => {
-  const reportDir = join(process.cwd(), ".responsive-report");
-  await mkdir(reportDir, { recursive: true });
-  const results: Array<{
-    route: string;
-    viewport: string;
-    overflow: string;
-    smallTargets: number;
-  }> = [];
-  for (const viewport of viewports)
-    for (const route of routes) {
+
+for (const viewport of viewports) {
+  for (const route of routes) {
+    test(`${route} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      const reportDir = join(process.cwd(), ".responsive-report");
+      await mkdir(reportDir, { recursive: true });
       await page.setViewportSize(viewport);
       await page.goto(route);
       await page.waitForLoadState("networkidle");
@@ -41,19 +37,13 @@ test("responsive device matrix", async ({ page }) => {
                 }),
             )
           : [];
-      const smallTargets = undersized.length;
-      results.push({
-        route,
-        viewport: `${viewport.width}x${viewport.height}`,
-        overflow: overflow ? "yes" : "no",
-        smallTargets,
-      });
       expect(overflow, `${route} at ${viewport.width}px overflows`).toBe(false);
-      if (viewport.width < 768)
+      if (viewport.width < 768) {
         expect(
-          smallTargets,
+          undersized.length,
           `${route} at ${viewport.width}px has undersized tap targets: ${undersized.join(", ")}`,
         ).toBe(0);
+      }
       await page.screenshot({
         path: join(
           reportDir,
@@ -61,10 +51,6 @@ test("responsive device matrix", async ({ page }) => {
         ),
         fullPage: true,
       });
-    }
-  console.log("route | viewport | overflow | small tap targets");
-  for (const result of results)
-    console.log(
-      `${result.route} | ${result.viewport} | ${result.overflow} | ${result.smallTargets}`,
-    );
-});
+    });
+  }
+}

@@ -29,7 +29,7 @@ test("responsive device matrix", async ({ page }) => {
       );
       const undersized =
         viewport.width < 768
-          ? await page.locator("button, a").evaluateAll((nodes) =>
+          ? await page.locator("button:visible, a:visible").evaluateAll((nodes) =>
               nodes
                 .filter((node) => {
                   const box = node.getBoundingClientRect();

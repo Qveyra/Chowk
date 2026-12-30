@@ -22,7 +22,10 @@ export function Footer() {
             {CONTACT.LOCATION} &nbsp;·&nbsp; {SITE.brand.copyright}
           </p>
           <p className="mt-1.5">
-            <Link href="/login" className="underline underline-offset-4 hover:text-foreground">
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-4 hover:text-foreground md:justify-end"
+            >
               Login
             </Link>
           </p>

@@ -445,26 +445,32 @@ export function SuperadminShell({ children }: { children: ReactNode }) {
             </button>
 
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-              {breadcrumbs.map((crumb, idx) => (
-                <span key={`${crumb.label}-${idx}`} className="flex min-w-0 items-center gap-1.5">
-                  {idx > 0 ? (
-                    <ChevronRight
-                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  {crumb.href ? (
-                    <Link
-                      href={crumb.href}
-                      className="inline-flex min-h-11 items-center truncate font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-                    >
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <span className="truncate font-semibold text-foreground">{crumb.label}</span>
-                  )}
-                </span>
-              ))}
+              {breadcrumbs.map((crumb, idx) => {
+                const isCurrent = idx === breadcrumbs.length - 1;
+                return (
+                  <span
+                    key={`${crumb.label}-${idx}`}
+                    className={`min-w-0 items-center gap-1.5 ${isCurrent ? "flex" : "hidden sm:flex"}`}
+                  >
+                    {idx > 0 ? (
+                      <ChevronRight
+                        className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:block"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    {crumb.href ? (
+                      <Link
+                        href={crumb.href}
+                        className="inline-flex min-h-11 items-center truncate font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span className="truncate font-semibold text-foreground">{crumb.label}</span>
+                    )}
+                  </span>
+                );
+              })}
             </nav>
           </div>
 

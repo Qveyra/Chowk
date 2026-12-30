@@ -198,6 +198,12 @@ export function ShopProfileEditor({
       setFieldErrors({ businessTypes: "Select at least one category." });
       return;
     }
+    const trimmedColor = themeColor.trim();
+    if (trimmedColor && !isValidHexColor(trimmedColor)) {
+      setFieldErrors({ themeColor: "Use a valid 6-digit hex color like #6D28D9." });
+      return;
+    }
+    setFieldErrors({});
     saveMutation.mutate({
       slug: slug.trim().toLowerCase(),
       businessType: businessTypes[0],
@@ -205,6 +211,7 @@ export function ShopProfileEditor({
       status,
       defaultLanguage,
       enabledLanguages: enableNepali ? ["en", "ne"] : ["en"],
+      themeColor: trimmedColor ? normalizeHexColor(trimmedColor) : null,
     });
   };
 
@@ -245,11 +252,6 @@ export function ShopProfileEditor({
 
   const handleSaveSocial = (e: FormEvent) => {
     e.preventDefault();
-    const trimmedColor = themeColor.trim();
-    if (trimmedColor && !isValidHexColor(trimmedColor)) {
-      setFieldErrors({ themeColor: "Use a valid 6-digit hex color like #6D28D9." });
-      return;
-    }
     saveMutation.mutate({
       social: {
         ...(facebook.trim() ? { facebook: facebook.trim() } : {}),
@@ -260,7 +262,6 @@ export function ShopProfileEditor({
       ...(googleReviewUrl.trim() ? { googleReviewUrl: googleReviewUrl.trim() } : {}),
       ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : {}),
       ...(heroImageUrl.trim() ? { heroImageUrl: heroImageUrl.trim() } : {}),
-      themeColor: trimmedColor ? normalizeHexColor(trimmedColor) : null,
     });
   };
 
@@ -449,11 +450,6 @@ export function ShopProfileEditor({
                 onChange={(e) => setStoryNe(e.target.value)}
               />
             </div>
-            <BrandColorPicker
-              value={themeColor}
-              onChange={setThemeColor}
-              error={fieldErrors.themeColor}
-            />
 
             {canEditProfile ? (
               <div className="flex justify-end">
@@ -544,11 +540,6 @@ export function ShopProfileEditor({
                 ) : null;
               })()}
             </div>
-            <BrandColorPicker
-              value={themeColor}
-              onChange={setThemeColor}
-              error={fieldErrors.themeColor}
-            />
 
             {canEditProfile ? (
               <div className="flex justify-end">
@@ -605,11 +596,6 @@ export function ShopProfileEditor({
                 </div>
               ))}
             </div>
-            <BrandColorPicker
-              value={themeColor}
-              onChange={setThemeColor}
-              error={fieldErrors.themeColor}
-            />
 
             {canEditProfile ? (
               <div className="flex justify-end">
@@ -681,12 +667,6 @@ export function ShopProfileEditor({
                 previewClassName="aspect-[12/7] w-full max-w-xs"
               />
             </div>
-
-            <BrandColorPicker
-              value={themeColor}
-              onChange={setThemeColor}
-              error={fieldErrors.themeColor}
-            />
 
             {canEditProfile ? (
               <div className="flex justify-end">

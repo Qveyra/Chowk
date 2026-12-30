@@ -359,56 +359,96 @@ export default function SuperadminDashboardPage() {
                 }
               />
             ) : (
-              <Table>
-                <thead>
-                  <tr className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <th className="px-4 py-3">Shop</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Created</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <>
+                <div className="space-y-3 md:hidden">
                   {recentShops.map((shop) => (
-                    <tr
-                      key={shop._id}
-                      className="transition-colors duration-150 hover:bg-muted/40 motion-reduce:transition-none"
-                    >
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-foreground">{shop.name.en}</p>
-                        <p className="text-xs text-muted-foreground">/{shop.slug}</p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant={SHOP_STATUS_BADGE[shop.status]}>{shop.status}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(shop.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-2">
-                          {shop.status === "ACTIVE" ? (
-                            <a
-                              href={`/${shop.slug}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-                            >
-                              <span>Site</span>
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            </a>
-                          ) : null}
-                          <Link
-                            href={`/superadmin/shops/${shop._id}`}
-                            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-                          >
-                            Manage
-                          </Link>
+                    <Card key={shop._id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">{shop.name.en}</p>
+                          <p className="text-xs text-muted-foreground">/{shop.slug}</p>
                         </div>
-                      </td>
-                    </tr>
+                        <Badge variant={SHOP_STATUS_BADGE[shop.status]}>{shop.status}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Created {new Date(shop.createdAt).toLocaleDateString()}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {shop.status === "ACTIVE" ? (
+                          <a
+                            href={`/${shop.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                          >
+                            <span>Site</span>
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        ) : null}
+                        <Link
+                          href={`/superadmin/shops/${shop._id}`}
+                          className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                        >
+                          Manage
+                        </Link>
+                      </div>
+                    </Card>
                   ))}
-                </tbody>
-              </Table>
+                </div>
+
+                <div className="hidden md:block">
+                  <Table>
+                    <thead>
+                      <tr className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <th className="px-4 py-3">Shop</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Created</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {recentShops.map((shop) => (
+                        <tr
+                          key={shop._id}
+                          className="transition-colors duration-150 hover:bg-muted/40 motion-reduce:transition-none"
+                        >
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-foreground">{shop.name.en}</p>
+                            <p className="text-xs text-muted-foreground">/{shop.slug}</p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge variant={SHOP_STATUS_BADGE[shop.status]}>{shop.status}</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {new Date(shop.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-end gap-2">
+                              {shop.status === "ACTIVE" ? (
+                                <a
+                                  href={`/${shop.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                                >
+                                  <span>Site</span>
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                              ) : null}
+                              <Link
+                                href={`/superadmin/shops/${shop._id}`}
+                                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                              >
+                                Manage
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              </>
             )}
           </section>
         ) : null}
@@ -471,10 +511,8 @@ export default function SuperadminDashboardPage() {
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground">
-                          {item.label}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+                        <p className="text-sm font-semibold text-foreground">{item.label}</p>
+                        <p className="text-xs text-muted-foreground">{item.description}</p>
                       </div>
                     </div>
                     <Badge variant="warning">{item.count}</Badge>

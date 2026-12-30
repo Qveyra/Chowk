@@ -36,7 +36,22 @@ export function friendlyErrorMessage(error: unknown, fallback = "Something went 
 }
 
 export function extractFieldErrors(error: unknown): Record<string, string> {
-  if (!(error instanceof ApiClientError) || error.code !== "COMMON_VALIDATION_FAILED") {
+  if (!(error instanceof ApiClientError)) {
+    return {};
+  }
+  if (error.code === "SHOP_SLUG_TAKEN") {
+    return { slug: "This shop slug is already taken." };
+  }
+  if (error.code === "SHOP_SLUG_RESERVED") {
+    return { slug: "This shop slug is reserved." };
+  }
+  if (error.code === "USER_EMAIL_TAKEN") {
+    return { "admin.email": "This admin email is already in use." };
+  }
+  if (error.code === "USER_PHONE_TAKEN" || error.code === "PHONE_DISABLED") {
+    return { "admin.phone": error.message || "Invalid or disabled phone number." };
+  }
+  if (error.code !== "COMMON_VALIDATION_FAILED") {
     return {};
   }
   const map: Record<string, string> = {};

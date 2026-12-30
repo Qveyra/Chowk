@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   BUSINESS_TYPES,
@@ -77,15 +77,74 @@ export default function NewShopPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [slugTaken, setSlugTaken] = useState(false);
+  const [checkingSlug, setCheckingSlug] = useState(false);
 
   const normalizedSlug = slug.trim().toLowerCase();
   const slugCheck = normalizedSlug ? validateSlug(normalizedSlug) : null;
-  const liveSlugError =
+  const formatOrReservedError =
     slugCheck && !slugCheck.valid
       ? slugCheck.reason === "RESERVED"
         ? `Slug is reserved. Reserved: ${RESERVED_SLUGS.slice(0, 8).join(", ")}...`
         : "Use 2-50 lowercase letters, numbers, and single hyphens."
       : undefined;
+  const liveSlugError =
+    formatOrReservedError ?? (slugTaken ? "This shop slug is already taken." : undefined);
+
+  useEffect(() => {
+    setSlugTaken(false);
+    if (!normalizedSlug || formatOrReservedError) {
+      setCheckingSlug(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCheckingSlug(true);
+    const timer = setTimeout(() => {
+      authedFetch<ShopRecord[]>(`shops?q=${encodeURIComponent(normalizedSlug)}&limit=50`, {
+        signal: controller.signal,
+      })
+        .then((res) => {
+          if (!controller.signal.aborted) {
+            setSlugTaken(res.data.some((s) => s.slug === normalizedSlug));
+            setCheckingSlug(false);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setCheckingSlug(false);
+          }
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authedFetch, formatOrReservedError, normalizedSlug]);
+
+  const focusFirstError = (errors: Record<string, string>) => {
+    const order: Array<[string, string]> = [
+      ["name.en", "new-shop-name-en"],
+      ["name", "new-shop-name-en"],
+      ["slug", "new-shop-slug"],
+      ["name.ne", "new-shop-name-ne"],
+      ["admin.name", "new-shop-admin-name"],
+      ["admin.email", "new-shop-admin-email"],
+      ["admin.password", "new-shop-admin-password"],
+      ["admin.phone", "new-shop-admin-phone"],
+    ];
+    for (const [key, id] of order) {
+      if (errors[key]) {
+        requestAnimationFrame(() => {
+          document.getElementById(id)?.focus();
+        });
+        return;
+      }
+    }
+    requestAnimationFrame(() => {
+      const firstInvalid = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+      firstInvalid?.focus();
+    });
+  };
 
   const createMutation = useMutation({
     mutationFn: (payload: CreateShopInput) =>
@@ -101,27 +160,53 @@ export default function NewShopPage() {
       router.replace(`/superadmin/shops/${shopId}`);
     },
     onError: (error) => {
-      setFieldErrors(extractFieldErrors(error));
+      const mapped = extractFieldErrors(error);
+      setFieldErrors(mapped);
       setFormError(friendlyErrorMessage(error, "Unable to create shop."));
+      focusFirstError(mapped);
     },
   });
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
     setFieldErrors({});
 
-    if (liveSlugError) {
-      setFormError(liveSlugError);
+    const nextErrors: Record<string, string> = {};
+    if (!nameEn.trim()) {
+      nextErrors["name.en"] = "Shop name (English) is required.";
+    }
+    if (!normalizedSlug) {
+      nextErrors.slug = "Slug is required.";
+    } else if (liveSlugError) {
+      nextErrors.slug = liveSlugError;
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setFormError(Object.values(nextErrors)[0] ?? "Please check your input.");
+      focusFirstError(nextErrors);
       return;
     }
 
-    const name: Record<string, string> = { en: nameEn.trim() };
-    if (nameNe.trim()) name.ne = nameNe.trim();
+    try {
+      const checkRes = await authedFetch<ShopRecord[]>(
+        `shops?q=${encodeURIComponent(normalizedSlug)}&limit=50`,
+      );
+      if (checkRes.data.some((s) => s.slug === normalizedSlug)) {
+        const takenErr = { slug: "This shop slug is already taken." };
+        setSlugTaken(true);
+        setFieldErrors(takenErr);
+        setFormError(takenErr.slug);
+        focusFirstError(takenErr);
+        return;
+      }
+    } catch {
+      // Allow server submit to handle if pre-check network fails
+    }
 
     const payload: CreateShopInput = {
       slug: normalizedSlug,
-      name,
+      name: { en: nameEn.trim(), ne: nameNe.trim() },
       templateType,
       businessType: businessTypes[0],
       businessTypes,
@@ -196,6 +281,7 @@ export default function NewShopPage() {
           <h2 className="text-lg font-bold">2. Shop details</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
+              id="new-shop-name-en"
               label="Shop name (English)"
               required
               value={nameEn}
@@ -209,6 +295,7 @@ export default function NewShopPage() {
               error={fieldErrors["name.en"] ?? fieldErrors.name}
             />
             <Input
+              id="new-shop-slug"
               label="Slug"
               required
               value={slug}
@@ -219,9 +306,14 @@ export default function NewShopPage() {
               }}
               placeholder="my-shop"
               error={fieldErrors.slug ?? liveSlugError}
-              hint="Auto-generated from shop name (editable). Public URL: /{slug}."
+              hint={
+                checkingSlug
+                  ? "Checking slug availability..."
+                  : "Auto-generated from shop name (editable). Public URL: /{slug}."
+              }
             />
             <Input
+              id="new-shop-name-ne"
               label="Shop name (Nepali)"
               value={nameNe}
               onChange={(e) => setNameNe(e.target.value)}

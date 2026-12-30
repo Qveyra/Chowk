@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface TabItem {
   id: string;
@@ -18,6 +18,7 @@ export function Tabs({
 }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const isFirstRender = useRef(true);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
@@ -34,14 +35,33 @@ export function Tabs({
     return () => window.removeEventListener("resize", updateFades);
   }, [tabs.length, updateFades]);
 
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({
-      behavior: "smooth",
-      inline: "nearest",
-      block: "nearest",
-    });
-    const timer = setTimeout(updateFades, 200);
-    return () => clearTimeout(timer);
+  useLayoutEffect(() => {
+    const container = listRef.current;
+    const activeEl = activeRef.current;
+    if (!container || !activeEl) return;
+
+    const scrollActiveIntoView = () => {
+      const targetLeft = activeEl.offsetLeft - container.clientWidth / 2 + activeEl.clientWidth / 2;
+      const clampedLeft = Math.max(
+        0,
+        Math.min(targetLeft, container.scrollWidth - container.clientWidth),
+      );
+      if (isFirstRender.current) {
+        container.scrollLeft = clampedLeft;
+        isFirstRender.current = false;
+      } else {
+        container.scrollTo({ left: clampedLeft, behavior: "smooth" });
+      }
+      updateFades();
+    };
+
+    scrollActiveIntoView();
+    const raf = requestAnimationFrame(scrollActiveIntoView);
+    const timer = setTimeout(updateFades, 250);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
   }, [activeTab, updateFades]);
 
   return (

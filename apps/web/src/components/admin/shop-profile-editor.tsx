@@ -190,59 +190,66 @@ export function ShopProfileEditor({
     mode === "superadmin" ? hasPermission("shops:update") : hasPermission("shop-profile:update");
 
   // Reset helpers
-  const resetBasic = () => {
-    setSlug(shop.slug);
-    setBusinessTypes(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType]);
-    setStatus(shop.status);
-    setDefaultLanguage(shop.defaultLanguage || "en");
-    setEnableNepali(shop.enabledLanguages.includes("ne"));
-    setThemeColor(shop.themeColor ?? "");
+  const syncBasic = (target: ShopRecord) => {
+    setSlug(target.slug);
+    setBusinessTypes(target.businessTypes?.length ? target.businessTypes : [target.businessType]);
+    setStatus(target.status);
+    setDefaultLanguage(target.defaultLanguage || "en");
+    setEnableNepali(target.enabledLanguages.includes("ne"));
+    setThemeColor(target.themeColor ?? "");
     setFieldErrors({});
   };
 
-  const resetContent = () => {
-    setNameEn(shop.name.en ?? "");
-    setNameNe(shop.name.ne ?? "");
-    setShortEn(shop.shortDescription?.en ?? "");
-    setShortNe(shop.shortDescription?.ne ?? "");
-    setWelcomeEn(shop.welcome?.en ?? "");
-    setWelcomeNe(shop.welcome?.ne ?? "");
-    setAboutEn(shop.about?.en ?? "");
-    setAboutNe(shop.about?.ne ?? "");
+  const syncContent = (target: ShopRecord) => {
+    setNameEn(target.name.en ?? "");
+    setNameNe(target.name.ne ?? "");
+    setShortEn(target.shortDescription?.en ?? "");
+    setShortNe(target.shortDescription?.ne ?? "");
+    setWelcomeEn(target.welcome?.en ?? "");
+    setWelcomeNe(target.welcome?.ne ?? "");
+    setAboutEn(target.about?.en ?? "");
+    setAboutNe(target.about?.ne ?? "");
     setFieldErrors({});
   };
 
-  const resetContact = () => {
-    setPhone(shop.contact?.phone ?? "");
-    setWhatsapp(shop.contact?.whatsapp ?? "");
-    setEmail(shop.contact?.email ?? "");
-    setAddrEn(shop.location?.address?.en ?? "");
-    setAddrNe(shop.location?.address?.ne ?? "");
-    setMapUrl(shop.location?.mapUrl ?? "");
+  const syncContact = (target: ShopRecord) => {
+    setPhone(target.contact?.phone ?? "");
+    setWhatsapp(target.contact?.whatsapp ?? "");
+    setEmail(target.contact?.email ?? "");
+    setAddrEn(target.location?.address?.en ?? "");
+    setAddrNe(target.location?.address?.ne ?? "");
+    setMapUrl(target.location?.mapUrl ?? "");
     setFieldErrors({});
   };
 
-  const resetHours = () => {
-    setHours(normalizeHours(shop.openingHours));
+  const syncHours = (target: ShopRecord) => {
+    setHours(normalizeHours(target.openingHours));
     setFieldErrors({});
   };
 
-  const resetSocial = () => {
-    setFacebook(shop.social?.facebook ?? "");
-    setInstagram(shop.social?.instagram ?? "");
-    setTiktok(shop.social?.tiktok ?? "");
-    setWebsite(shop.social?.website ?? "");
-    setGoogleReviewUrl(shop.googleReviewUrl ?? "");
-    setLogoUrl(shop.logoUrl ?? "");
-    setHeroImageUrl(shop.heroImageUrl ?? "");
+  const syncSocial = (target: ShopRecord) => {
+    setFacebook(target.social?.facebook ?? "");
+    setInstagram(target.social?.instagram ?? "");
+    setTiktok(target.social?.tiktok ?? "");
+    setWebsite(target.social?.website ?? "");
+    setGoogleReviewUrl(target.googleReviewUrl ?? "");
+    setLogoUrl(target.logoUrl ?? "");
+    setHeroImageUrl(target.heroImageUrl ?? "");
     setFieldErrors({});
   };
 
-  const resetTrackit = () => {
-    setTrackitOrgSlug(shop.trackitOrgSlug ?? "");
+  const syncTrackit = (target: ShopRecord) => {
+    setTrackitOrgSlug(target.trackitOrgSlug ?? "");
     setTrackitApiKey("");
     setFieldErrors({});
   };
+
+  const resetBasic = () => syncBasic(shop);
+  const resetContent = () => syncContent(shop);
+  const resetContact = () => syncContact(shop);
+  const resetHours = () => syncHours(shop);
+  const resetSocial = () => syncSocial(shop);
+  const resetTrackit = () => syncTrackit(shop);
 
   // Dirty checks per tab
   const basicDirty =
@@ -355,6 +362,12 @@ export function ShopProfileEditor({
       }),
     onSuccess: (res) => {
       setFieldErrors({});
+      syncBasic(res.data);
+      syncContent(res.data);
+      syncContact(res.data);
+      syncHours(res.data);
+      syncSocial(res.data);
+      syncTrackit(res.data);
       queryClient.setQueryData(
         mode === "superadmin" ? ["superadmin", "shops", shop._id] : ["admin", "shop"],
         res,

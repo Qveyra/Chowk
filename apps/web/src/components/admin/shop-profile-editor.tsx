@@ -39,8 +39,6 @@ import { CatalogEditor } from "./catalog-editor";
 import { ImageUploadField } from "./image-upload-field";
 import { QrGenerator } from "./qr-generator";
 import { TemplateSectionsEditor } from "./template-sections-editor";
-import { TrackingManager } from "./tracking-manager";
-import { TrackingWorkflowEditor } from "./tracking-workflow-editor";
 
 const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -106,10 +104,7 @@ export function ShopProfileEditor({
               ? [{ id: "catalog", label: "Catalog" }]
               : []),
             ...(templateHas(shop.templateType, "tracking")
-              ? [
-                  { id: "tracking", label: "Tracking" },
-                  { id: "trackit", label: "TrackIt" },
-                ]
+              ? [{ id: "trackit", label: "TrackIt" }]
               : []),
             ...(templateHas(shop.templateType, "qr") ? [{ id: "qr", label: "QR Codes" }] : []),
             { id: "danger", label: "Danger zone" },
@@ -120,9 +115,7 @@ export function ShopProfileEditor({
             { id: "contact", label: "Contact & Location" },
             { id: "hours", label: "Hours" },
             { id: "social", label: "Social & Images" },
-            ...(templateHas(shop.templateType, "tracking")
-              ? [{ id: "trackit", label: "TrackIt" }]
-              : []),
+            ...(shop.templateType === "TRACKING" ? [{ id: "trackit", label: "TrackIt" }] : []),
           ],
     [mode, shop.templateType],
   );
@@ -956,16 +949,7 @@ export function ShopProfileEditor({
         <CatalogEditor shopId={shop._id} />
       ) : null}
 
-      {activeTab === "tracking" &&
-      mode === "superadmin" &&
-      templateHas(shop.templateType, "tracking") ? (
-        <div className="space-y-6">
-          <TrackingManager shopId={shop._id} />
-          <TrackingWorkflowEditor shopId={shop._id} />
-        </div>
-      ) : null}
-
-      {activeTab === "trackit" && templateHas(shop.templateType, "tracking") ? (
+      {activeTab === "trackit" && shop.templateType === "TRACKING" ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();

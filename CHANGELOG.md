@@ -6,6 +6,7 @@ All notable changes are documented here. This project follows [Keep a Changelog]
 
 ### Added
 
+- Removed the old superadmin `Tracking` tab (`TrackingManager` and `TrackingWorkflowEditor`) from `ShopProfileEditor` while keeping `TrackIt` settings/links and the customer-facing `TRACKING` web template UI.
 - Gated `AuthProvider` mount-time `POST /api/v1/auth/refresh` on a `localStorage` session hint (plus protected `/admin` and `/superadmin` routes) and cleared stale session state on any `401`/`AUTH_UNAUTHENTICATED` response.
 - In-place category filtering on public shop home pages (`HomeCatalogBrowser`) so clicking category pills filters items without redirecting away from `/{slug}`.
 

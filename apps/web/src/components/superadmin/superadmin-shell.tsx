@@ -128,6 +128,7 @@ export function SuperadminShell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navMenuOpen, setNavMenuOpen] = useState(false);
   const [sidebarMenuOpen, setSidebarMenuOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   const navMenuRef = useRef<HTMLDivElement>(null);
   const sidebarMenuRef = useRef<HTMLDivElement>(null);
@@ -160,6 +161,7 @@ export function SuperadminShell({ children }: { children: ReactNode }) {
     setDrawerOpen(false);
     setNavMenuOpen(false);
     setSidebarMenuOpen(false);
+    setPendingHref(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -240,14 +242,18 @@ export function SuperadminShell({ children }: { children: ReactNode }) {
           <div className="space-y-1">
             {group.items.map((item) => {
               const Icon = item.icon;
+              const effectivePath = pendingHref ?? pathname;
               const active =
                 item.href === "/superadmin"
-                  ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  ? effectivePath === item.href
+                  : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={() => {
+                    if (item.href !== pathname) setPendingHref(item.href);
+                  }}
                   title={isCollapsed ? item.label : undefined}
                   aria-label={isCollapsed ? item.label : undefined}
                   className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${

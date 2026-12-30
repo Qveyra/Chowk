@@ -4,7 +4,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { UserStatus, type PermissionDto, type RoleDto, type UserDto } from "@chowk/shared";
+import {
+  SYSTEM_ROLE_SLUGS,
+  UserStatus,
+  type PermissionDto,
+  type RoleDto,
+  type UserDto,
+} from "@chowk/shared";
 import { Badge, type BadgeVariant } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
@@ -40,7 +46,7 @@ function parsePositiveInt(raw: string | null, fallback = 1): number {
 }
 
 function SuperadminUsersContent() {
-  const { authedFetch, hasPermission } = useAuth();
+  const { user: currentUser, authedFetch, hasPermission } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -309,6 +315,39 @@ function SuperadminUsersContent() {
   const createScope = cShopId ? "SHOP" : "PLATFORM";
   const scopedRolesForCreate = roles.filter((r) => r.scope === createScope);
 
+  const superadminRoleIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of roles) {
+      if (r.slug === SYSTEM_ROLE_SLUGS.SUPERADMIN || r.permissions.includes("*")) {
+        ids.add(r.id);
+      }
+    }
+    return ids;
+  }, [roles]);
+
+  const activeSuperadminCount = useMemo(
+    () =>
+      users.filter(
+        (u) =>
+          u.status === "ACTIVE" &&
+          u.shopId === null &&
+          (u.roleIds.some((id) => superadminRoleIds.has(id)) || u.grantedPermissions.includes("*")),
+      ).length,
+    [superadminRoleIds, users],
+  );
+
+  const canDeleteUser = (target: UserDto) => {
+    if (!canDelete) return false;
+    if (currentUser && target.id === currentUser.id) return false;
+    const isSuperadmin =
+      target.status === "ACTIVE" &&
+      target.shopId === null &&
+      (target.roleIds.some((id) => superadminRoleIds.has(id)) ||
+        target.grantedPermissions.includes("*"));
+    if (isSuperadmin && activeSuperadminCount <= 1) return false;
+    return true;
+  };
+
   const hasActiveFilters = Boolean(statusFilter || roleFilter || shopFilter);
 
   const userColumns: DataTableColumn<UserDto>[] = [
@@ -363,7 +402,7 @@ function SuperadminUsersContent() {
         <RowActionsMenu
           menuLabel={`Actions for ${user.name}`}
           overflowActions={
-            canDelete
+            canDeleteUser(user)
               ? [
                   {
                     label: "Delete",
@@ -521,7 +560,7 @@ function SuperadminUsersContent() {
               <RowActionsMenu
                 menuLabel={`Actions for ${user.name}`}
                 overflowActions={
-                  canDelete
+                  canDeleteUser(user)
                     ? [
                         {
                           label: "Delete",

@@ -20,7 +20,7 @@
 - [x] 2. One loader: make `PageLoader` reusable and use it for every page-level load, including Settings. No layout jump. Buttons keep small inline spinner.
 - [x] 3. Sidebar: during navigation the clicked item must get the full active style, and the old one must lose it.
 - [x] 4. Shops, Users, Roles, Ads: use `PageHeader` and a shared filter bar and table. Stacked cards on mobile, readable labels (no `GENERAL`, `MENU_QR`, `PLATFORM`), small row actions with Delete in an overflow menu plus confirm, pagination from API, empty and error states, filters in URL.
-- [ ] 5. Users: block deleting yourself or the last superadmin, in UI and API (stop/report if API allows it).
+- [x] 5. Users: block deleting yourself or the last superadmin, in UI and API (stop/report if API allows it).
 - [ ] 6. Modals (user, role, ad): shared form dialog with field errors, scroll on small screens, unsaved warning. Permissions get plain labels and "select all" per group. Ad title uses `LocalizedField`, and end date must not precede start date.
 - [ ] 7. Settings: use `FormSection` and `SaveBar`. Disable dependent switches with the reason (SMS needs phone numbers, OTP needs both). Move the `SMS_PROVIDER` note next to the SMS switch in plain words.
 - [ ] 8. Against the real API, not mocks: clear a Sections body, save, reload the public page. Old text must not return. Also check the Contact map preview actually renders.
@@ -36,4 +36,4 @@
 
 ## Next Step
 
-- Complete Task 5: block deleting yourself or the last superadmin in UI and API.
+- Complete Task 6: shared form dialog with field errors, scroll on small screens, unsaved warning; plain permission labels + select all per group; Ad title `LocalizedField` and end date >= start date validation.

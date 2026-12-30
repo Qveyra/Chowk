@@ -49,6 +49,45 @@ export const TRACKING_LIMITS = {
   STATUS_KEY_REGEX: /^[a-zA-Z0-9_-]+$/,
 } as const;
 
+export const TRACKING_HOW_IT_WORKS = {
+  heading: {
+    en: "How tracking works",
+    ne: "ट्र्याकिङ कसरी काम गर्छ",
+  },
+  steps: [
+    {
+      title: {
+        en: "Get your ticket number",
+        ne: "आफ्नो टिकट नम्बर लिनुहोस्",
+      },
+      subtitle: {
+        en: "The shop gives it to you when you place your order or drop off your item.",
+        ne: "तपाईंले अर्डर गर्दा वा सामान छोड्दा पसले तपाईंलाई टिकट नम्बर दिन्छ।",
+      },
+    },
+    {
+      title: {
+        en: "Enter it above",
+        ne: "माथि टाइप गर्नुहोस्",
+      },
+      subtitle: {
+        en: "Type your ticket number in the tracking box.",
+        ne: "ट्र्याकिङ बक्समा आफ्नो टिकट नम्बर टाइप गर्नुहोस्।",
+      },
+    },
+    {
+      title: {
+        en: "Check the status",
+        ne: "स्थिति जाँच गर्नुहोस्",
+      },
+      subtitle: {
+        en: "See where your order or service is right now.",
+        ne: "तपाईंको अर्डर वा सेवा अहिले कहाँ छ हेर्नुहोस्।",
+      },
+    },
+  ],
+} as const;
+
 export const DEFAULT_WORKFLOW_STATUSES = [
   {
     key: "received",

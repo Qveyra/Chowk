@@ -10,6 +10,8 @@
 | `/[slug]/catalog`                                                              | Active, non-deleted shop              | Category-anchored items/menu/services (`CatalogView`)         |
 | `/[slug]/track`                                                                | `TRACKING` template only (else `404`) | Live tracking lookup by tracking code or mobile (`TrackView`) |
 
+On `TRACKING` home pages, “How tracking works” always renders the shared bilingual 3-step ticket flow for every shop. Per-shop saved heading/steps/visibility values are ignored; What we do and Our story remain per-shop editable sections.
+
 Invalid or reserved slugs fail `validateSlug` before fetching and return `404`. `SHOP_NOT_FOUND` from the API calls `notFound()`.
 
 ## Section matrix per template

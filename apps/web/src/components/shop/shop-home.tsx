@@ -233,7 +233,7 @@ export function ShopHome({
                 location={shop.location}
               />
             </ShopStatusHero>
-            <HowTrackingWorksSection shop={shop} lang={lang} />
+            <HowTrackingWorksSection lang={lang} />
             <WhatWeDoSection shop={shop} lang={lang} />
             <OurStorySection shop={shop} lang={lang} catalogItems={catalogItems} />
           </>

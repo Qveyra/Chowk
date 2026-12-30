@@ -46,6 +46,7 @@ Chowk is a multi-tenant shop site builder. See [README](README.md) and the relev
 
 ## Status log
 
+- Step TRACKING-HOW-IT-WORKS (fast track) — 2026-12-30: Removed per-shop “How tracking works” editing from the Sections tab and made every `TRACKING` shop render the same shared bilingual EN/NE ticket-number flow, ignoring saved heading/steps/visibility while keeping DB/API fields unchanged.
 - Step REMOVE-SUPERADMIN-TRACKING-TAB (fast track) — 2026-12-30: Removed the old superadmin `Tracking` tab (`TrackingManager` + `TrackingWorkflowEditor`) from `ShopProfileEditor` while keeping `TrackIt` and the customer-facing `TRACKING` web template UI.
 - Step AUTH-REFRESH-GUARD (fast track) — 2026-12-30: Gated `AuthProvider` mount-time `POST /api/v1/auth/refresh` on a `localStorage` session hint (plus `/admin` and `/superadmin` routes) to eliminate `AUTH_REFRESH_INVALID` spam on public pages and `/login`, and cleared auth state on failed `401`/`AUTH_UNAUTHENTICATED` refreshes.
 - Step HOME-CATEGORY-FILTER (fast track) — 2026-12-30: Replaced redirecting `CategoryShortcuts` links on `ShopHome` (`GENERAL` and `MENU_QR`) with client-side `HomeCatalogBrowser` so category pills filter items in place without navigating to `/[slug]/catalog`.

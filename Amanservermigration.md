@@ -10,16 +10,16 @@
 
 ## 0. Existing infrastructure (already live — do NOT rebuild)
 
-| Item                 | Value                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Server               | `amanserver-1`, LAN `192.168.1.98`, Tailscale `100.66.39.107`, user `deploy` (in `docker` group)                                           |
-| Cloudflare Tunnel    | `aman-server` (`d84022d2-e92c-40de-8b1f-360de56c2320`), ingress → `http://127.0.0.1:18080`                                                 |
-| Local nginx          | listens on `127.0.0.1:18080` (CasaOS owns `:8080`); `menu.qveyra.com` → `127.0.0.1:3000`, `trackit.qveyra.com` → `3001`/`4000`             |
-| Cloudflare SSL       | **Flexible** for all `*.qveyra.com` hostnames (and `qveyra.com`)                                                                           |
-| GHCR login on server | `deploy` already ran `docker login ghcr.io` (verify read access to `qveyra` namespace; see §7 gotchas)                                     |
-| Tailscale CI         | `tailscale/github-action@v4` + OAuth client (`tag:ci`), ACL `tag:ci → 100.66.39.107:22`; secrets exist in menu-saas/TrackIt, copy to Chowk |
-| Live apps            | `https://menu.qveyra.com` (`menu-saas`, Supabase Postgres), `https://trackit.qveyra.com` (TrackIt, fresh local Mongo `rs0`)                |
-| Root domain          | `qveyra.com` (and `www`) CNAME → `aman-server` tunnel; **live** at `https://qveyra.com`                                                    |
+| Item                 | Value                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server               | `amanserver-1`, LAN `192.168.1.98`, Tailscale `100.66.39.107`, user `deploy` (in `docker` group)                                                               |
+| Cloudflare Tunnel    | `aman-server` (`d84022d2-e92c-40de-8b1f-360de56c2320`), ingress → `http://127.0.0.1:18080`                                                                     |
+| Local nginx          | listens on `127.0.0.1:18080` (CasaOS owns `:8080`); `menu.qveyra.com` → `127.0.0.1:3000`, `trackit.qveyra.com` → `3001`/`4000`                                 |
+| Cloudflare SSL       | **Flexible** for all `*.qveyra.com` hostnames (and `qveyra.com`)                                                                                               |
+| GHCR login on server | `deploy` already ran `docker login ghcr.io` (verify read access to `qveyra` namespace; see §7 gotchas)                                                         |
+| Tailscale CI         | `tailscale/github-action@v4` + OAuth client (`tag:ci`), ACL `tag:ci → 100.66.39.107:22`; secrets exist in menu-saas/TrackIt, copy to Chowk                     |
+| Live apps            | `https://menu.qveyra.com` (`menu-saas`, local Postgres `menu-saas-postgres` since 2026-12-31), `https://trackit.qveyra.com` (TrackIt, fresh local Mongo `rs0`) |
+| Root domain          | `qveyra.com` (and `www`) CNAME → `aman-server` tunnel; **live** at `https://qveyra.com`                                                                        |
 
 **Port allocation on the server (no collisions):**
 
@@ -62,7 +62,7 @@ Chowk **already** has a real TrackIt API integration (`apps/api/src/tracking/tra
 
 ### Level 3 — Single sign-on (deferred)
 
-Chowk (Mongo), TrackIt (Mongo), and menu-saas (Supabase Postgres) have separate user tables and JWT secrets. True "log in once everywhere" needs OIDC/OAuth or a shared identity provider — out of scope for deployment.
+Chowk (Mongo), TrackIt (Mongo), and menu-saas (local Postgres) have separate user tables and JWT secrets. True "log in once everywhere" needs OIDC/OAuth or a shared identity provider — out of scope for deployment.
 
 ---
 

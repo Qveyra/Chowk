@@ -100,6 +100,12 @@ export class Shop {
   trackitApiKeyEncrypted?: string | null;
   @Prop({ type: String, default: null })
   trackitApiKeyPrefix?: string | null;
+  @Prop({ type: String, default: null, trim: true, lowercase: true })
+  managementSaasSlug?: string | null;
+  @Prop({ type: String, default: null, select: false })
+  managementSaasApiKeyEncrypted?: string | null;
+  @Prop({ type: String, default: null })
+  managementSaasApiKeyPrefix?: string | null;
   @Prop({ type: Types.ObjectId, default: null }) createdBy!: Types.ObjectId | null;
   @Prop({ type: Date, default: null, index: true }) deletedAt!: Date | null;
 }

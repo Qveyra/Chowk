@@ -691,6 +691,16 @@
             "maxLength": 500,
             "type": "string"
           },
+          "managementSaasApiKey": {
+            "description": "Management SaaS API key (write-only)",
+            "nullable": true,
+            "type": "object"
+          },
+          "managementSaasSlug": {
+            "example": "himalayan-bistro",
+            "nullable": true,
+            "type": "object"
+          },
           "name": {
             "type": "object"
           },
@@ -2008,6 +2018,16 @@
             "maxLength": 500,
             "type": "string"
           },
+          "managementSaasApiKey": {
+            "description": "Management SaaS API key (write-only)",
+            "nullable": true,
+            "type": "object"
+          },
+          "managementSaasSlug": {
+            "example": "himalayan-bistro",
+            "nullable": true,
+            "type": "object"
+          },
           "name": {
             "type": "object"
           },
@@ -2124,6 +2144,17 @@
             "type": "object"
           },
           "logoUrl": {
+            "type": "string"
+          },
+          "managementSaasApiKeyPrefix": {
+            "nullable": true,
+            "type": "string"
+          },
+          "managementSaasConfigured": {
+            "type": "boolean"
+          },
+          "managementSaasSlug": {
+            "nullable": true,
             "type": "string"
           },
           "name": {
@@ -2579,6 +2610,16 @@
           "logoUrl": {
             "maxLength": 500,
             "type": "string"
+          },
+          "managementSaasApiKey": {
+            "description": "Management SaaS API key (write-only)",
+            "nullable": true,
+            "type": "object"
+          },
+          "managementSaasSlug": {
+            "example": "himalayan-bistro",
+            "nullable": true,
+            "type": "object"
           },
           "name": {
             "type": "object"

@@ -101,7 +101,10 @@ export function ShopProfileEditor({
             { id: "hours", label: "Hours" },
             { id: "social", label: "Social & Images" },
             ...(templateHas(shop.templateType, "catalog")
-              ? [{ id: "catalog", label: "Catalog" }]
+              ? [
+                  { id: "catalog", label: "Catalog" },
+                  { id: "management-saas", label: "Management SaaS" },
+                ]
               : []),
             ...(templateHas(shop.templateType, "tracking")
               ? [{ id: "trackit", label: "TrackIt" }]
@@ -115,6 +118,9 @@ export function ShopProfileEditor({
             { id: "contact", label: "Contact & Location" },
             { id: "hours", label: "Hours" },
             { id: "social", label: "Social & Images" },
+            ...(templateHas(shop.templateType, "catalog")
+              ? [{ id: "management-saas", label: "Management SaaS" }]
+              : []),
             ...(shop.templateType === "TRACKING" ? [{ id: "trackit", label: "TrackIt" }] : []),
           ],
     [mode, shop.templateType],
@@ -172,6 +178,9 @@ export function ShopProfileEditor({
   // TrackIt integration
   const [trackitOrgSlug, setTrackitOrgSlug] = useState(shop.trackitOrgSlug ?? "");
   const [trackitApiKey, setTrackitApiKey] = useState("");
+  // Management SaaS integration
+  const [managementSaasSlug, setManagementSaasSlug] = useState(shop.managementSaasSlug ?? "");
+  const [managementSaasApiKey, setManagementSaasApiKey] = useState("");
 
   // Danger zone
   const [confirmSuspend, setConfirmSuspend] = useState(false);
@@ -236,6 +245,11 @@ export function ShopProfileEditor({
     setTrackitApiKey("");
     setFieldErrors({});
   };
+  const syncManagementSaas = (target: ShopRecord) => {
+    setManagementSaasSlug(target.managementSaasSlug ?? "");
+    setManagementSaasApiKey("");
+    setFieldErrors({});
+  };
 
   const resetBasic = () => syncBasic(shop);
   const resetContent = () => syncContent(shop);
@@ -243,6 +257,7 @@ export function ShopProfileEditor({
   const resetHours = () => syncHours(shop);
   const resetSocial = () => syncSocial(shop);
   const resetTrackit = () => syncTrackit(shop);
+  const resetManagementSaas = () => syncManagementSaas(shop);
 
   // Dirty checks per tab
   const basicDirty =
@@ -291,6 +306,10 @@ export function ShopProfileEditor({
   const trackitDirty =
     canEditProfile &&
     (trackitOrgSlug !== (shop.trackitOrgSlug ?? "") || trackitApiKey.trim().length > 0);
+  const managementSaasDirty =
+    canEditProfile &&
+    (managementSaasSlug !== (shop.managementSaasSlug ?? "") ||
+      managementSaasApiKey.trim().length > 0);
 
   const isCurrentTabDirty =
     (activeTab === "basic" && basicDirty) ||
@@ -299,7 +318,8 @@ export function ShopProfileEditor({
     (activeTab === "contact" && contactDirty) ||
     (activeTab === "hours" && hoursDirty) ||
     (activeTab === "social" && socialDirty) ||
-    (activeTab === "trackit" && trackitDirty);
+    (activeTab === "trackit" && trackitDirty) ||
+    (activeTab === "management-saas" && managementSaasDirty);
 
   const navigateToTab = (nextTab: string) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -328,6 +348,7 @@ export function ShopProfileEditor({
     else if (activeTab === "hours") resetHours();
     else if (activeTab === "social") resetSocial();
     else if (activeTab === "trackit") resetTrackit();
+    else if (activeTab === "management-saas") resetManagementSaas();
   };
 
   useEffect(() => {
@@ -361,6 +382,7 @@ export function ShopProfileEditor({
       syncHours(res.data);
       syncSocial(res.data);
       syncTrackit(res.data);
+      syncManagementSaas(res.data);
       queryClient.setQueryData(
         mode === "superadmin" ? ["superadmin", "shops", shop._id] : ["admin", "shop"],
         res,
@@ -1022,6 +1044,86 @@ export function ShopProfileEditor({
             isPending={saveMutation.isPending}
             onDiscard={resetTrackit}
             saveLabel="Save TrackIt settings"
+          />
+        </form>
+      ) : null}
+
+      {activeTab === "management-saas" && templateHas(shop.templateType, "catalog") ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const payload: UpdateShopInput = {
+              managementSaasSlug: managementSaasSlug.trim().toLowerCase() || null,
+            };
+            if (managementSaasApiKey.trim()) {
+              payload.managementSaasApiKey = managementSaasApiKey.trim();
+            }
+            saveMutation.mutate(payload, {
+              onSuccess: () => setManagementSaasApiKey(""),
+            });
+          }}
+          className="space-y-6"
+        >
+          <FormSection
+            title="Management SaaS Integration"
+            description="Connect a business from Qveyra Management SaaS to sync its live menu, products, and services onto this shop's catalog."
+            actions={
+              <Badge variant={shop.managementSaasConfigured ? "success" : undefined}>
+                {shop.managementSaasConfigured
+                  ? `Connected (${shop.managementSaasApiKeyPrefix ?? "key set"}...)`
+                  : "Not connected"}
+              </Badge>
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Input
+                label="Management SaaS Business Slug"
+                placeholder="e.g. himalayan-bistro"
+                value={managementSaasSlug}
+                onChange={(e) => setManagementSaasSlug(e.target.value)}
+                error={fieldErrors.managementSaasSlug}
+              />
+              <Input
+                label="Management SaaS API Key"
+                type="password"
+                placeholder={
+                  shop.managementSaasApiKeyPrefix
+                    ? "Leave blank to keep existing key"
+                    : "Paste business API key (qm_live_...)"
+                }
+                value={managementSaasApiKey}
+                onChange={(e) => setManagementSaasApiKey(e.target.value)}
+                error={fieldErrors.managementSaasApiKey}
+              />
+            </div>
+
+            {canEditProfile && shop.managementSaasConfigured ? (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saveMutation.isPending}
+                  onClick={() => {
+                    setManagementSaasSlug("");
+                    setManagementSaasApiKey("");
+                    saveMutation.mutate({
+                      managementSaasSlug: null,
+                      managementSaasApiKey: null,
+                    });
+                  }}
+                  className="min-h-11 rounded-xl px-4 py-2 text-sm"
+                >
+                  Disconnect
+                </Button>
+              </div>
+            ) : null}
+          </FormSection>
+
+          <SaveBar
+            dirty={managementSaasDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetManagementSaas}
+            saveLabel="Save Management SaaS settings"
           />
         </form>
       ) : null}

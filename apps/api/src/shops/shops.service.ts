@@ -1,8 +1,8 @@
-import { Injectable, Optional } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { AuditService } from "../audit/audit.service";
 import { assertShopAccess } from "../common/helpers/shop-access.helper";
-import { encryptSecret } from "../common/helpers/secret-crypto.helper";
+import { decryptSecret, encryptSecret } from "../common/helpers/secret-crypto.helper";
 import { isValidHttpUrl, isValidPrice } from "./validators";
 import { resolveCoordsFromMapUrl } from "./map-url";
 import { InjectModel } from "@nestjs/mongoose";
@@ -19,6 +19,9 @@ import {
   LANGUAGES,
   isValidHexColor,
   normalizeHexColor,
+  type PublicCatalog,
+  type PublicCatalogCategory,
+  type PublicCatalogItem,
 } from "@chowk/shared";
 import { AppException } from "../common/app-exception";
 import { paginated } from "../common/interceptors/response.interceptor";
@@ -33,6 +36,7 @@ import { RefreshToken, RefreshTokenDocument } from "../auth/refresh-token.schema
 import { SettingsService } from "../settings/settings.service";
 @Injectable()
 export class ShopsService {
+  private readonly logger = new Logger(ShopsService.name);
   constructor(
     @InjectModel(Shop.name) private shops: Model<ShopDocument>,
     @InjectModel(CatalogCategory.name) private cats: Model<CategoryDocument>,
@@ -51,35 +55,69 @@ export class ShopsService {
       "chowk-dev-trackit-encryption-fallback-key"
     );
   }
-  private prepareTrackitInput(data: any) {
+  private getManagementSaasSecret(): string {
+    return (
+      this.config?.get<string>("MANAGEMENT_SAAS_ENCRYPTION_KEY") ??
+      this.config?.get<string>("JWT_ACCESS_SECRET") ??
+      "chowk-dev-management-saas-encryption-fallback-key"
+    );
+  }
+  private applyIntegrationCredentials(
+    out: Record<string, any>,
+    opts: {
+      slugField: string;
+      keyField: string;
+      encryptedField: string;
+      prefixField: string;
+      secret: string;
+    },
+  ) {
+    if (out[opts.slugField] !== undefined) {
+      const slug =
+        typeof out[opts.slugField] === "string" ? out[opts.slugField].trim().toLowerCase() : "";
+      if (slug && !/^[a-z0-9-]+$/.test(slug)) throw new AppException("COMMON_VALIDATION_FAILED");
+      out[opts.slugField] = slug || null;
+    }
+    if (out[opts.keyField] !== undefined) {
+      const rawKey = typeof out[opts.keyField] === "string" ? out[opts.keyField].trim() : "";
+      if (rawKey) {
+        out[opts.encryptedField] = encryptSecret(rawKey, opts.secret);
+        out[opts.prefixField] = rawKey.slice(0, 16);
+      } else {
+        out[opts.encryptedField] = null;
+        out[opts.prefixField] = null;
+      }
+      delete out[opts.keyField];
+    }
+  }
+  private prepareIntegrationInputs(data: any) {
     if (!data || typeof data !== "object") return data;
     const out = { ...data };
-    if (out.trackitOrgSlug !== undefined) {
-      const slug =
-        typeof out.trackitOrgSlug === "string" ? out.trackitOrgSlug.trim().toLowerCase() : "";
-      if (slug && !/^[a-z0-9-]+$/.test(slug)) throw new AppException("COMMON_VALIDATION_FAILED");
-      out.trackitOrgSlug = slug || null;
-    }
-    if (out.trackitApiKey !== undefined) {
-      const rawKey = typeof out.trackitApiKey === "string" ? out.trackitApiKey.trim() : "";
-      if (rawKey) {
-        out.trackitApiKeyEncrypted = encryptSecret(rawKey, this.getTrackitSecret());
-        out.trackitApiKeyPrefix = rawKey.slice(0, 16);
-      } else {
-        out.trackitApiKeyEncrypted = null;
-        out.trackitApiKeyPrefix = null;
-      }
-      delete out.trackitApiKey;
-    }
+    this.applyIntegrationCredentials(out, {
+      slugField: "trackitOrgSlug",
+      keyField: "trackitApiKey",
+      encryptedField: "trackitApiKeyEncrypted",
+      prefixField: "trackitApiKeyPrefix",
+      secret: this.getTrackitSecret(),
+    });
+    this.applyIntegrationCredentials(out, {
+      slugField: "managementSaasSlug",
+      keyField: "managementSaasApiKey",
+      encryptedField: "managementSaasApiKeyEncrypted",
+      prefixField: "managementSaasApiKeyPrefix",
+      secret: this.getManagementSaasSecret(),
+    });
     return out;
   }
   private sanitizeShop(raw: any) {
     if (!raw) return raw;
     const rest = { ...raw };
     delete rest.trackitApiKeyEncrypted;
+    delete rest.managementSaasApiKeyEncrypted;
     return {
       ...rest,
       trackitConfigured: Boolean(rest.trackitOrgSlug && rest.trackitApiKeyPrefix),
+      managementSaasConfigured: Boolean(rest.managementSaasSlug && rest.managementSaasApiKeyPrefix),
     };
   }
   private validateShopData(data: any) {
@@ -282,7 +320,7 @@ export class ShopsService {
       );
     this.validateShopData(data);
     this.validateI18n(data.name, SHOP_LIMITS.NAME, true);
-    const { admin, ...shopInput } = this.prepareTrackitInput(data);
+    const { admin, ...shopInput } = this.prepareIntegrationInputs(data);
     let shop: ShopDocument | undefined;
     try {
       shop = await this.shops.create({ ...shopInput, createdBy: actor?.id ?? null });
@@ -369,7 +407,7 @@ export class ShopsService {
           check.reason === "RESERVED" ? "SHOP_SLUG_RESERVED" : "COMMON_VALIDATION_FAILED",
         );
     }
-    const prepared = this.prepareTrackitInput(data);
+    const prepared = this.prepareIntegrationInputs(data);
     if (
       prepared.location?.mapUrl &&
       (typeof prepared.location.lat !== "number" || typeof prepared.location.lng !== "number")
@@ -445,6 +483,8 @@ export class ShopsService {
       "enabledLanguages",
       "trackitOrgSlug",
       "trackitApiKey",
+      "managementSaasSlug",
+      "managementSaasApiKey",
     ]);
     if (Object.keys(data).some((k) => !allowed.has(k)))
       throw new AppException("COMMON_VALIDATION_FAILED");
@@ -779,12 +819,19 @@ export class ShopsService {
       })),
     };
   }
-  async publicCatalog(slug: string) {
+  async publicCatalog(slug: string): Promise<PublicCatalog> {
     const s = await this.shops
       .findOne({ slug, deletedAt: null, status: ShopStatus.ACTIVE })
+      .select("+managementSaasApiKeyEncrypted")
       .lean()
       .exec();
     if (!s) throw new AppException("SHOP_NOT_FOUND");
+    if (s.managementSaasSlug && s.managementSaasApiKeyEncrypted) {
+      return this.fetchCatalogFromManagementSaas(
+        s.managementSaasSlug,
+        s.managementSaasApiKeyEncrypted,
+      );
+    }
     const categories = await this.cats
       .find({ shopId: s._id })
       .sort({ sortOrder: 1 })
@@ -817,5 +864,146 @@ export class ShopsService {
         tags: i.tags,
       })),
     };
+  }
+
+  private resolveManagementSaasImageUrl(imageUrl: unknown): string | undefined {
+    if (typeof imageUrl !== "string" || !imageUrl.trim()) return undefined;
+    const trimmed = imageUrl.trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith("/")) {
+      const publicBase = (
+        this.config?.get<string>("MANAGEMENT_SAAS_PUBLIC_URL") ??
+        this.config?.get<string>("MANAGEMENT_SAAS_API_URL") ??
+        "http://localhost:3002"
+      )
+        .replace(/\/api\/?$/, "")
+        .replace(/\/+$/, "");
+      return `${publicBase}${trimmed}`;
+    }
+    return undefined;
+  }
+
+  private async fetchCatalogFromManagementSaas(
+    businessSlug: string,
+    encryptedKey: string,
+  ): Promise<PublicCatalog> {
+    const apiKey = decryptSecret(encryptedKey, this.getManagementSaasSecret());
+    if (!apiKey) {
+      this.logger.warn(`Failed to decrypt Management SaaS API key for ${businessSlug}`);
+      throw new AppException("COMMON_INTERNAL_ERROR");
+    }
+
+    const baseUrl = (
+      this.config?.get<string>("MANAGEMENT_SAAS_API_URL") ?? "http://localhost:3002/api"
+    ).replace(/\/+$/, "");
+    const endpoint = `${baseUrl}/integrations/v1/businesses/${encodeURIComponent(businessSlug)}/catalog`;
+
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        headers: { "x-api-key": apiKey },
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (error) {
+      this.logger.warn(`Management SaaS request failed for ${businessSlug}: ${String(error)}`);
+      throw new AppException("COMMON_INTERNAL_ERROR");
+    }
+
+    if (!response.ok) {
+      this.logger.warn(`Management SaaS returned ${response.status} for ${businessSlug}`);
+      throw new AppException("COMMON_INTERNAL_ERROR");
+    }
+
+    const payload = (await response.json()) as {
+      data?: {
+        categories?: Array<{ id: string; name: string; sortOrder?: number }>;
+        items?: Array<Record<string, unknown>>;
+        services?: Array<Record<string, unknown>>;
+      };
+    };
+
+    const rawCategories = Array.isArray(payload.data?.categories) ? payload.data.categories : [];
+    const rawItems = Array.isArray(payload.data?.items) ? payload.data.items : [];
+    const rawServices = Array.isArray(payload.data?.services) ? payload.data.services : [];
+
+    const categories: PublicCatalogCategory[] = rawCategories.map((c, idx) => ({
+      id: String(c.id),
+      name: { en: String(c.name ?? ""), ne: String(c.name ?? "") },
+      sortOrder: typeof c.sortOrder === "number" ? c.sortOrder : idx,
+    }));
+
+    const items: PublicCatalogItem[] = rawItems.map((item, idx) => {
+      const name = String(item.name ?? "");
+      const description =
+        typeof item.description === "string" && item.description.trim()
+          ? item.description.trim()
+          : undefined;
+      const unitLabel =
+        typeof item.unitLabel === "string" && item.unitLabel.trim()
+          ? item.unitLabel.trim()
+          : undefined;
+      const priceOnRequest = Boolean(item.priceOnRequest);
+      const price = !priceOnRequest && typeof item.price === "number" ? item.price : undefined;
+      const imageUrl = this.resolveManagementSaasImageUrl(item.imageUrl);
+      const tags: string[] = [];
+      if (item.foodType === "VEG" || item.foodType === "NON_VEG") {
+        tags.push(item.foodType === "VEG" ? "Veg" : "Non-Veg");
+      }
+      if (item.isBestSeller) tags.push("Best Seller");
+      if (item.catalogueType === "SERVICE") tags.push("Service");
+
+      return {
+        id: String(item.id),
+        categoryId: item.categoryId ? String(item.categoryId) : null,
+        name: { en: name, ne: name },
+        ...(description ? { description: { en: description, ne: description } } : {}),
+        ...(unitLabel ? { unit: { en: unitLabel, ne: unitLabel } } : {}),
+        ...(price !== undefined ? { price } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
+        available: item.isAvailable !== false,
+        featured: Boolean(item.isFeatured),
+        sortOrder: typeof item.sortOrder === "number" ? item.sortOrder : idx,
+        tags: tags.slice(0, SHOP_LIMITS.TAGS),
+      };
+    });
+
+    if (rawServices.length > 0) {
+      const servicesCategoryId = "__services__";
+      categories.push({
+        id: servicesCategoryId,
+        name: { en: "Services", ne: "सेवाहरू" },
+        sortOrder: categories.length + 1000,
+      });
+
+      for (let idx = 0; idx < rawServices.length; idx++) {
+        const svc = rawServices[idx]!;
+        const name = String(svc.name ?? "");
+        const description =
+          typeof svc.description === "string" && svc.description.trim()
+            ? svc.description.trim()
+            : undefined;
+        const price = typeof svc.price === "number" ? svc.price : undefined;
+        const imageUrl = this.resolveManagementSaasImageUrl(svc.imageUrl);
+        const tags: string[] = ["Service"];
+        if (typeof svc.type === "string" && svc.type.trim() && svc.type !== "OTHER") {
+          tags.push(svc.type.trim());
+        }
+
+        items.push({
+          id: `svc_${String(svc.id)}`,
+          categoryId: servicesCategoryId,
+          name: { en: name, ne: name },
+          ...(description ? { description: { en: description, ne: description } } : {}),
+          ...(price !== undefined ? { price } : {}),
+          ...(imageUrl ? { imageUrl } : {}),
+          available: true,
+          featured: false,
+          sortOrder: typeof svc.sortOrder === "number" ? svc.sortOrder : idx,
+          tags: tags.slice(0, SHOP_LIMITS.TAGS),
+        });
+      }
+    }
+
+    return { categories, items };
   }
 }

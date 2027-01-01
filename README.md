@@ -15,11 +15,11 @@ A multi-tenant website builder for local businesses such as stores, restaurants 
 
 ## Templates
 
-| Template   | Purpose                                                          |
-| ---------- | ---------------------------------------------------------------- |
-| `GENERAL`  | Shop listing with details and catalog, managed by a superadmin   |
-| `TRACKING` | Job tracking workflow with public lookup by code or phone number |
-| `MENU_QR`  | View-only menu for restaurants (QR table codes not enabled yet)  |
+| Template   | Purpose                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| `GENERAL`  | Shop listing with details and catalog, managed by a superadmin                                             |
+| `TRACKING` | Job tracking workflow with public lookup by code or phone number and a shared bilingual ticket-number flow |
+| `MENU_QR`  | View-only menu for restaurants (QR table codes not enabled yet)                                            |
 
 See [templates](docs/templates.md) and [public web site](docs/web-public-site.md).
 

@@ -26,3 +26,5 @@ Shop profile and catalog management API behavior is documented in [shops-and-cat
 | `GENERAL`  | `true`    | `false`    | `false` | Shows first 6 available items if no featured items     |
 | `MENU_QR`  | `false`   | `false`    | `false` | Details-only for now (see `docs/deferred-features.md`) |
 | `TRACKING` | `false`   | `false`    | `false` | Details-only for now (see `docs/deferred-features.md`) |
+
+Every `TRACKING` shop shows the same shared bilingual “How tracking works” 3-step ticket flow: get a ticket number, enter it above, and check the current status. Saved per-shop heading/steps/visibility values are ignored for this section, but DB/API fields remain unchanged. What we do and Our story stay editable per shop.

@@ -39,6 +39,9 @@ export class ShopResponseDto {
   @ApiPropertyOptional({ nullable: true, type: String }) trackitOrgSlug?: string | null;
   @ApiPropertyOptional({ nullable: true, type: String }) trackitApiKeyPrefix?: string | null;
   @ApiPropertyOptional() trackitConfigured?: boolean;
+  @ApiPropertyOptional({ nullable: true, type: String }) managementSaasSlug?: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) managementSaasApiKeyPrefix?: string | null;
+  @ApiPropertyOptional() managementSaasConfigured?: boolean;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
   @ApiProperty({ format: "date-time" }) updatedAt!: string;
 }

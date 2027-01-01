@@ -1,10 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { BUSINESS_TYPES, type AdDto, type BusinessType } from "@chowk/shared";
+import {
+  BUSINESS_TYPES,
+  type AdDto,
+  type BusinessType,
+  type PlatformSettings,
+} from "@chowk/shared";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
@@ -120,6 +126,27 @@ function SuperadminAdsContent() {
         items: AdDto[];
         meta: { page: number; limit: number; total: number; totalPages: number };
       }>(`ads?${params.toString()}`),
+  });
+
+  const settingsQuery = useQuery({
+    queryKey: ["superadmin", "settings"],
+    enabled: hasPermission("settings:read"),
+    queryFn: () => authedFetch<PlatformSettings>("settings"),
+  });
+
+  const adsEnabledGlobally = settingsQuery.data?.data.ads.enabled ?? true;
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      authedFetch<AdDto>(`ads/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active }),
+      }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["superadmin", "ads"] });
+      showToast(vars.active ? "Ad turned on." : "Ad turned off.", "success");
+    },
+    onError: (err) => showToast(friendlyErrorMessage(err), "error"),
   });
 
   const saveMutation = useMutation({
@@ -256,9 +283,14 @@ function SuperadminAdsContent() {
       key: "status",
       header: "Status",
       render: (ad) => (
-        <Badge variant={ad.active ? "success" : "neutral"}>
-          {ad.active ? "Active" : "Inactive"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Switch
+            checked={ad.active}
+            disabled={!canUpdate || toggleMutation.isPending}
+            onChange={(active) => toggleMutation.mutate({ id: ad._id, active })}
+            label={ad.active ? "On" : "Off"}
+          />
+        </div>
       ),
     },
     {
@@ -307,6 +339,23 @@ function SuperadminAdsContent() {
           ) : undefined
         }
       />
+
+      {!adsEnabledGlobally ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-[var(--status-progress-bg)] px-4 py-3 text-sm text-[var(--status-progress-fg)]"
+        >
+          <span>
+            Ads are turned off globally in Platform Settings. Shop pages will not show any ads.
+          </span>
+          <Link
+            href="/superadmin/settings"
+            className="font-semibold underline underline-offset-4 hover:opacity-80"
+          >
+            Open settings
+          </Link>
+        </div>
+      ) : null}
 
       <FilterBar
         columns={2}
@@ -374,6 +423,15 @@ function SuperadminAdsContent() {
                   ? `${toDateInput(ad.startsAt) || "Now"} → ${toDateInput(ad.endsAt) || "Open"}`
                   : "Always"}
               </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Show ad</span>
+              <Switch
+                checked={ad.active}
+                disabled={!canUpdate || toggleMutation.isPending}
+                onChange={(active) => toggleMutation.mutate({ id: ad._id, active })}
+                label={ad.active ? "On" : "Off"}
+              />
             </div>
             <RowActionsMenu
               menuLabel={`Actions for ${ad.title.en}`}

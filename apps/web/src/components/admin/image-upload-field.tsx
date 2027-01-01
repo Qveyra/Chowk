@@ -35,6 +35,7 @@ export interface ImageUploadFieldProps {
   previewAlt?: string;
   previewClassName?: string;
   placeholder?: string;
+  compact?: boolean;
 }
 
 export function ImageUploadField({
@@ -45,6 +46,7 @@ export function ImageUploadField({
   previewAlt = "Image preview",
   previewClassName = "aspect-[4/3] w-40",
   placeholder = "https://... or upload an image",
+  compact = false,
 }: ImageUploadFieldProps) {
   const { authedFetch } = useAuth();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -170,9 +172,9 @@ export function ImageUploadField({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-5 text-center transition-colors duration-150 motion-reduce:transition-none ${
-            dragging ? "border-primary bg-accent-surface/40" : "border-border bg-muted/30"
-          }`}
+          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed text-center transition-colors duration-150 motion-reduce:transition-none ${
+            compact ? "p-3" : "p-5"
+          } ${dragging ? "border-primary bg-accent-surface/40" : "border-border bg-muted/30"}`}
         >
           <ImagePlus className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
           <div className="space-y-0.5">

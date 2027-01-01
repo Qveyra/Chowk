@@ -68,7 +68,8 @@ export default function SuperadminSettingsPage() {
     (draft.selfRegistration.enabled !== server!.selfRegistration.enabled ||
       draft.phone.enabled !== server!.phone.enabled ||
       draft.phone.verificationRequired !== server!.phone.verificationRequired ||
-      draft.sms.enabled !== server!.sms.enabled);
+      draft.sms.enabled !== server!.sms.enabled ||
+      draft.ads.enabled !== server!.ads.enabled);
 
   const smsDisabled = !canUpdate || !draft.phone.enabled;
   const otpDisabled = !canUpdate || !draft.phone.enabled || !draft.sms.enabled;
@@ -101,6 +102,9 @@ export default function SuperadminSettingsPage() {
     }
     if (draft.sms.enabled !== server.sms.enabled) {
       changed.sms = { enabled: draft.sms.enabled };
+    }
+    if (draft.ads.enabled !== server.ads.enabled) {
+      changed.ads = { enabled: draft.ads.enabled };
     }
 
     if (Object.keys(changed).length === 0) {
@@ -214,6 +218,23 @@ export default function SuperadminSettingsPage() {
                   : "Users must verify their phone number with a one-time code."}
               </p>
             </div>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Features"
+          description="Enable or disable platform-wide storefront features."
+        >
+          <div className="space-y-1">
+            <Switch
+              checked={draft.ads.enabled}
+              disabled={!canUpdate}
+              onChange={(enabled) => setDraft({ ...draft, ads: { enabled } })}
+              label="Enable ads on public shop pages"
+            />
+            <p className="text-xs text-muted-foreground">
+              When turned off, no ads are shown on any shop page. Individual ads keep their status.
+            </p>
           </div>
         </FormSection>
 

@@ -39,8 +39,6 @@ import { CatalogEditor } from "./catalog-editor";
 import { ImageUploadField } from "./image-upload-field";
 import { QrGenerator } from "./qr-generator";
 import { TemplateSectionsEditor } from "./template-sections-editor";
-import { TrackingManager } from "./tracking-manager";
-import { TrackingWorkflowEditor } from "./tracking-workflow-editor";
 
 const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -103,13 +101,13 @@ export function ShopProfileEditor({
             { id: "hours", label: "Hours" },
             { id: "social", label: "Social & Images" },
             ...(templateHas(shop.templateType, "catalog")
-              ? [{ id: "catalog", label: "Catalog" }]
+              ? [
+                  { id: "catalog", label: "Catalog" },
+                  { id: "management-saas", label: "Management SaaS" },
+                ]
               : []),
             ...(templateHas(shop.templateType, "tracking")
-              ? [
-                  { id: "tracking", label: "Tracking" },
-                  { id: "trackit", label: "TrackIt" },
-                ]
+              ? [{ id: "trackit", label: "TrackIt" }]
               : []),
             ...(templateHas(shop.templateType, "qr") ? [{ id: "qr", label: "QR Codes" }] : []),
             { id: "danger", label: "Danger zone" },
@@ -120,9 +118,10 @@ export function ShopProfileEditor({
             { id: "contact", label: "Contact & Location" },
             { id: "hours", label: "Hours" },
             { id: "social", label: "Social & Images" },
-            ...(templateHas(shop.templateType, "tracking")
-              ? [{ id: "trackit", label: "TrackIt" }]
+            ...(templateHas(shop.templateType, "catalog")
+              ? [{ id: "management-saas", label: "Management SaaS" }]
               : []),
+            ...(shop.templateType === "TRACKING" ? [{ id: "trackit", label: "TrackIt" }] : []),
           ],
     [mode, shop.templateType],
   );
@@ -179,6 +178,9 @@ export function ShopProfileEditor({
   // TrackIt integration
   const [trackitOrgSlug, setTrackitOrgSlug] = useState(shop.trackitOrgSlug ?? "");
   const [trackitApiKey, setTrackitApiKey] = useState("");
+  // Management SaaS integration
+  const [managementSaasSlug, setManagementSaasSlug] = useState(shop.managementSaasSlug ?? "");
+  const [managementSaasApiKey, setManagementSaasApiKey] = useState("");
 
   // Danger zone
   const [confirmSuspend, setConfirmSuspend] = useState(false);
@@ -190,59 +192,72 @@ export function ShopProfileEditor({
     mode === "superadmin" ? hasPermission("shops:update") : hasPermission("shop-profile:update");
 
   // Reset helpers
-  const resetBasic = () => {
-    setSlug(shop.slug);
-    setBusinessTypes(shop.businessTypes?.length ? shop.businessTypes : [shop.businessType]);
-    setStatus(shop.status);
-    setDefaultLanguage(shop.defaultLanguage || "en");
-    setEnableNepali(shop.enabledLanguages.includes("ne"));
-    setThemeColor(shop.themeColor ?? "");
+  const syncBasic = (target: ShopRecord) => {
+    setSlug(target.slug);
+    setBusinessTypes(target.businessTypes?.length ? target.businessTypes : [target.businessType]);
+    setStatus(target.status);
+    setDefaultLanguage(target.defaultLanguage || "en");
+    setEnableNepali(target.enabledLanguages.includes("ne"));
+    setThemeColor(target.themeColor ?? "");
     setFieldErrors({});
   };
 
-  const resetContent = () => {
-    setNameEn(shop.name.en ?? "");
-    setNameNe(shop.name.ne ?? "");
-    setShortEn(shop.shortDescription?.en ?? "");
-    setShortNe(shop.shortDescription?.ne ?? "");
-    setWelcomeEn(shop.welcome?.en ?? "");
-    setWelcomeNe(shop.welcome?.ne ?? "");
-    setAboutEn(shop.about?.en ?? "");
-    setAboutNe(shop.about?.ne ?? "");
+  const syncContent = (target: ShopRecord) => {
+    setNameEn(target.name.en ?? "");
+    setNameNe(target.name.ne ?? "");
+    setShortEn(target.shortDescription?.en ?? "");
+    setShortNe(target.shortDescription?.ne ?? "");
+    setWelcomeEn(target.welcome?.en ?? "");
+    setWelcomeNe(target.welcome?.ne ?? "");
+    setAboutEn(target.about?.en ?? "");
+    setAboutNe(target.about?.ne ?? "");
     setFieldErrors({});
   };
 
-  const resetContact = () => {
-    setPhone(shop.contact?.phone ?? "");
-    setWhatsapp(shop.contact?.whatsapp ?? "");
-    setEmail(shop.contact?.email ?? "");
-    setAddrEn(shop.location?.address?.en ?? "");
-    setAddrNe(shop.location?.address?.ne ?? "");
-    setMapUrl(shop.location?.mapUrl ?? "");
+  const syncContact = (target: ShopRecord) => {
+    setPhone(target.contact?.phone ?? "");
+    setWhatsapp(target.contact?.whatsapp ?? "");
+    setEmail(target.contact?.email ?? "");
+    setAddrEn(target.location?.address?.en ?? "");
+    setAddrNe(target.location?.address?.ne ?? "");
+    setMapUrl(target.location?.mapUrl ?? "");
     setFieldErrors({});
   };
 
-  const resetHours = () => {
-    setHours(normalizeHours(shop.openingHours));
+  const syncHours = (target: ShopRecord) => {
+    setHours(normalizeHours(target.openingHours));
     setFieldErrors({});
   };
 
-  const resetSocial = () => {
-    setFacebook(shop.social?.facebook ?? "");
-    setInstagram(shop.social?.instagram ?? "");
-    setTiktok(shop.social?.tiktok ?? "");
-    setWebsite(shop.social?.website ?? "");
-    setGoogleReviewUrl(shop.googleReviewUrl ?? "");
-    setLogoUrl(shop.logoUrl ?? "");
-    setHeroImageUrl(shop.heroImageUrl ?? "");
+  const syncSocial = (target: ShopRecord) => {
+    setFacebook(target.social?.facebook ?? "");
+    setInstagram(target.social?.instagram ?? "");
+    setTiktok(target.social?.tiktok ?? "");
+    setWebsite(target.social?.website ?? "");
+    setGoogleReviewUrl(target.googleReviewUrl ?? "");
+    setLogoUrl(target.logoUrl ?? "");
+    setHeroImageUrl(target.heroImageUrl ?? "");
     setFieldErrors({});
   };
 
-  const resetTrackit = () => {
-    setTrackitOrgSlug(shop.trackitOrgSlug ?? "");
+  const syncTrackit = (target: ShopRecord) => {
+    setTrackitOrgSlug(target.trackitOrgSlug ?? "");
     setTrackitApiKey("");
     setFieldErrors({});
   };
+  const syncManagementSaas = (target: ShopRecord) => {
+    setManagementSaasSlug(target.managementSaasSlug ?? "");
+    setManagementSaasApiKey("");
+    setFieldErrors({});
+  };
+
+  const resetBasic = () => syncBasic(shop);
+  const resetContent = () => syncContent(shop);
+  const resetContact = () => syncContact(shop);
+  const resetHours = () => syncHours(shop);
+  const resetSocial = () => syncSocial(shop);
+  const resetTrackit = () => syncTrackit(shop);
+  const resetManagementSaas = () => syncManagementSaas(shop);
 
   // Dirty checks per tab
   const basicDirty =
@@ -291,6 +306,10 @@ export function ShopProfileEditor({
   const trackitDirty =
     canEditProfile &&
     (trackitOrgSlug !== (shop.trackitOrgSlug ?? "") || trackitApiKey.trim().length > 0);
+  const managementSaasDirty =
+    canEditProfile &&
+    (managementSaasSlug !== (shop.managementSaasSlug ?? "") ||
+      managementSaasApiKey.trim().length > 0);
 
   const isCurrentTabDirty =
     (activeTab === "basic" && basicDirty) ||
@@ -299,7 +318,8 @@ export function ShopProfileEditor({
     (activeTab === "contact" && contactDirty) ||
     (activeTab === "hours" && hoursDirty) ||
     (activeTab === "social" && socialDirty) ||
-    (activeTab === "trackit" && trackitDirty);
+    (activeTab === "trackit" && trackitDirty) ||
+    (activeTab === "management-saas" && managementSaasDirty);
 
   const navigateToTab = (nextTab: string) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -328,6 +348,7 @@ export function ShopProfileEditor({
     else if (activeTab === "hours") resetHours();
     else if (activeTab === "social") resetSocial();
     else if (activeTab === "trackit") resetTrackit();
+    else if (activeTab === "management-saas") resetManagementSaas();
   };
 
   useEffect(() => {
@@ -355,6 +376,13 @@ export function ShopProfileEditor({
       }),
     onSuccess: (res) => {
       setFieldErrors({});
+      syncBasic(res.data);
+      syncContent(res.data);
+      syncContact(res.data);
+      syncHours(res.data);
+      syncSocial(res.data);
+      syncTrackit(res.data);
+      syncManagementSaas(res.data);
       queryClient.setQueryData(
         mode === "superadmin" ? ["superadmin", "shops", shop._id] : ["admin", "shop"],
         res,
@@ -943,16 +971,7 @@ export function ShopProfileEditor({
         <CatalogEditor shopId={shop._id} />
       ) : null}
 
-      {activeTab === "tracking" &&
-      mode === "superadmin" &&
-      templateHas(shop.templateType, "tracking") ? (
-        <div className="space-y-6">
-          <TrackingManager shopId={shop._id} />
-          <TrackingWorkflowEditor shopId={shop._id} />
-        </div>
-      ) : null}
-
-      {activeTab === "trackit" && templateHas(shop.templateType, "tracking") ? (
+      {activeTab === "trackit" && shop.templateType === "TRACKING" ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1025,6 +1044,86 @@ export function ShopProfileEditor({
             isPending={saveMutation.isPending}
             onDiscard={resetTrackit}
             saveLabel="Save TrackIt settings"
+          />
+        </form>
+      ) : null}
+
+      {activeTab === "management-saas" && templateHas(shop.templateType, "catalog") ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const payload: UpdateShopInput = {
+              managementSaasSlug: managementSaasSlug.trim().toLowerCase() || null,
+            };
+            if (managementSaasApiKey.trim()) {
+              payload.managementSaasApiKey = managementSaasApiKey.trim();
+            }
+            saveMutation.mutate(payload, {
+              onSuccess: () => setManagementSaasApiKey(""),
+            });
+          }}
+          className="space-y-6"
+        >
+          <FormSection
+            title="Management SaaS Integration"
+            description="Connect a business from Qveyra Management SaaS to sync its live menu, products, and services onto this shop's catalog."
+            actions={
+              <Badge variant={shop.managementSaasConfigured ? "success" : undefined}>
+                {shop.managementSaasConfigured
+                  ? `Connected (${shop.managementSaasApiKeyPrefix ?? "key set"}...)`
+                  : "Not connected"}
+              </Badge>
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Input
+                label="Management SaaS Business Slug"
+                placeholder="e.g. himalayan-bistro"
+                value={managementSaasSlug}
+                onChange={(e) => setManagementSaasSlug(e.target.value)}
+                error={fieldErrors.managementSaasSlug}
+              />
+              <Input
+                label="Management SaaS API Key"
+                type="password"
+                placeholder={
+                  shop.managementSaasApiKeyPrefix
+                    ? "Leave blank to keep existing key"
+                    : "Paste business API key (qm_live_...)"
+                }
+                value={managementSaasApiKey}
+                onChange={(e) => setManagementSaasApiKey(e.target.value)}
+                error={fieldErrors.managementSaasApiKey}
+              />
+            </div>
+
+            {canEditProfile && shop.managementSaasConfigured ? (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saveMutation.isPending}
+                  onClick={() => {
+                    setManagementSaasSlug("");
+                    setManagementSaasApiKey("");
+                    saveMutation.mutate({
+                      managementSaasSlug: null,
+                      managementSaasApiKey: null,
+                    });
+                  }}
+                  className="min-h-11 rounded-xl px-4 py-2 text-sm"
+                >
+                  Disconnect
+                </Button>
+              </div>
+            ) : null}
+          </FormSection>
+
+          <SaveBar
+            dirty={managementSaasDirty}
+            isPending={saveMutation.isPending}
+            onDiscard={resetManagementSaas}
+            saveLabel="Save Management SaaS settings"
           />
         </form>
       ) : null}

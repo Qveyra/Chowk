@@ -289,6 +289,16 @@ export class CreateShopDto {
   @IsString()
   @MaxLength(200)
   trackitApiKey?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: "himalayan-bistro" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  managementSaasSlug?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: "Management SaaS API key (write-only)" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  managementSaasApiKey?: string | null;
   @ApiPropertyOptional({ type: ShopAdminInputDto })
   @IsOptional()
   @ValidateNested()

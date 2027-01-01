@@ -15,13 +15,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import type {
-  HowTrackingStep,
-  HowTrackingWorksSection,
-  OurStorySection,
-  WhatWeDoExample,
-  WhatWeDoSection,
-} from "@chowk/shared";
+import type { OurStorySection, WhatWeDoExample, WhatWeDoSection } from "@chowk/shared";
 import type { ShopRecord, UpdateShopInput } from "../../lib/admin-types";
 import { Card } from "../ui/card";
 import { LocalizedField } from "../ui/localized-field";
@@ -51,18 +45,6 @@ function padExamples(existing: WhatWeDoExample[] | undefined): WhatWeDoExample[]
       title: { en: item?.title?.en ?? "", ne: item?.title?.ne ?? "" },
       subtitle: { en: item?.subtitle?.en ?? "", ne: item?.subtitle?.ne ?? "" },
       categoryId: item?.categoryId ?? null,
-      sortOrder: idx,
-    };
-  });
-}
-
-function padSteps(existing: HowTrackingStep[] | undefined): HowTrackingStep[] {
-  return [0, 1, 2].map((idx) => {
-    const step = existing?.[idx];
-    return {
-      visible: step?.visible ?? true,
-      title: { en: step?.title?.en ?? "", ne: step?.title?.ne ?? "" },
-      subtitle: { en: step?.subtitle?.en ?? "", ne: step?.subtitle?.ne ?? "" },
       sortOrder: idx,
     };
   });
@@ -108,19 +90,9 @@ export function TemplateSectionsEditor({
   // Collapsible section cards
   const [whatCardOpen, setWhatCardOpen] = useState(true);
   const [storyCardOpen, setStoryCardOpen] = useState(true);
-  const [howCardOpen, setHowCardOpen] = useState(true);
 
   // Collapsed examples / steps by default
   const [expandedExample, setExpandedExample] = useState<number | null>(null);
-  const [expandedStep, setExpandedStep] = useState<number | null>(null);
-
-  // How tracking works
-  const [howVisible, setHowVisible] = useState(shop.howTrackingWorksSection?.visible ?? true);
-  const [howHeadingEn, setHowHeadingEn] = useState(shop.howTrackingWorksSection?.heading?.en ?? "");
-  const [howHeadingNe, setHowHeadingNe] = useState(shop.howTrackingWorksSection?.heading?.ne ?? "");
-  const [howSteps, setHowSteps] = useState<HowTrackingStep[]>(() =>
-    padSteps(shop.howTrackingWorksSection?.steps),
-  );
 
   // What we do
   const [whatVisible, setWhatVisible] = useState(shop.whatWeDoSection?.visible ?? true);
@@ -151,11 +123,6 @@ export function TemplateSectionsEditor({
   const [storyBtnNe, setStoryBtnNe] = useState(shop.ourStorySection?.buttonLabel?.ne ?? "");
 
   const resetFromShop = () => {
-    setHowVisible(shop.howTrackingWorksSection?.visible ?? true);
-    setHowHeadingEn(shop.howTrackingWorksSection?.heading?.en ?? "");
-    setHowHeadingNe(shop.howTrackingWorksSection?.heading?.ne ?? "");
-    setHowSteps(padSteps(shop.howTrackingWorksSection?.steps));
-
     setWhatVisible(shop.whatWeDoSection?.visible ?? true);
     setWhatHeadingEn(shop.whatWeDoSection?.heading?.en ?? "");
     setWhatHeadingNe(shop.whatWeDoSection?.heading?.ne ?? "");
@@ -176,10 +143,6 @@ export function TemplateSectionsEditor({
   const initialSnapshot = useMemo(
     () =>
       JSON.stringify({
-        howVisible: shop.howTrackingWorksSection?.visible ?? true,
-        howHeadingEn: shop.howTrackingWorksSection?.heading?.en ?? "",
-        howHeadingNe: shop.howTrackingWorksSection?.heading?.ne ?? "",
-        howSteps: padSteps(shop.howTrackingWorksSection?.steps),
         whatVisible: shop.whatWeDoSection?.visible ?? true,
         whatHeadingEn: shop.whatWeDoSection?.heading?.en ?? "",
         whatHeadingNe: shop.whatWeDoSection?.heading?.ne ?? "",
@@ -199,10 +162,6 @@ export function TemplateSectionsEditor({
   );
 
   const currentSnapshot = JSON.stringify({
-    howVisible,
-    howHeadingEn,
-    howHeadingNe,
-    howSteps,
     whatVisible,
     whatHeadingEn,
     whatHeadingNe,
@@ -258,162 +217,11 @@ export function TemplateSectionsEditor({
       ourStorySection,
     };
 
-    if (isTracking) {
-      const howTrackingWorksSection: HowTrackingWorksSection = {
-        visible: howVisible,
-        heading: i18nVal(howHeadingEn, howHeadingNe),
-        steps: howSteps
-          .filter((s) => s.title.en?.trim() || s.title.ne?.trim())
-          .map((s, idx) => ({
-            visible: s.visible,
-            title: { en: s.title.en?.trim() ?? "", ne: s.title.ne?.trim() ?? "" },
-            subtitle: { en: s.subtitle.en?.trim() ?? "", ne: s.subtitle.ne?.trim() ?? "" },
-            sortOrder: idx,
-          })),
-      };
-      patch.howTrackingWorksSection = howTrackingWorksSection;
-    }
-
     onSave(patch);
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {isTracking ? (
-        <Card className="space-y-4 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setHowCardOpen((prev) => !prev)}
-              aria-expanded={howCardOpen}
-              className="flex min-h-11 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {howCardOpen ? (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              )}
-              <div>
-                <h2 className="font-heading text-lg font-semibold text-foreground">
-                  How tracking works
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  3 short steps shown below the tracking lookup hero.
-                </p>
-              </div>
-            </button>
-            <Switch checked={howVisible} onChange={setHowVisible} label="Visible" />
-          </div>
-
-          {howCardOpen ? (
-            <div className="space-y-4 border-t border-border pt-4">
-              <LocalizedField
-                label="Section heading"
-                enValue={howHeadingEn}
-                neValue={howHeadingNe}
-                onEnChange={setHowHeadingEn}
-                onNeChange={setHowHeadingNe}
-                enableNepali={enableNepali}
-                placeholderEn="How tracking works"
-                placeholderNe="ट्र्याकिङ कसरी काम गर्छ"
-              />
-              <div className="space-y-2">
-                {howSteps.map((step, idx) => {
-                  const open = expandedStep === idx;
-                  return (
-                    <div key={idx} className="rounded-xl border border-border bg-background">
-                      <div className="flex items-center justify-between gap-2 px-4 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedStep(open ? null : idx)}
-                          aria-expanded={open}
-                          className="flex min-h-11 flex-1 items-center gap-2 text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {open ? (
-                            <ChevronDown
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <ChevronRight
-                              className="h-4 w-4 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>
-                            Step {idx + 1}
-                            {step.title.en ? ` — ${step.title.en}` : ""}
-                          </span>
-                        </button>
-                        <Switch
-                          checked={step.visible}
-                          onChange={(checked) =>
-                            setHowSteps((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, visible: checked } : item,
-                              ),
-                            )
-                          }
-                          label="Show"
-                        />
-                      </div>
-                      {open ? (
-                        <div className="space-y-3 border-t border-border p-4">
-                          <LocalizedField
-                            label="Title"
-                            enValue={step.title.en ?? ""}
-                            neValue={step.title.ne ?? ""}
-                            onEnChange={(val) =>
-                              setHowSteps((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, title: { ...item.title, en: val } } : item,
-                                ),
-                              )
-                            }
-                            onNeChange={(val) =>
-                              setHowSteps((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, title: { ...item.title, ne: val } } : item,
-                                ),
-                              )
-                            }
-                            enableNepali={enableNepali}
-                          />
-                          <LocalizedField
-                            label="Description"
-                            enValue={step.subtitle.en ?? ""}
-                            neValue={step.subtitle.ne ?? ""}
-                            onEnChange={(val) =>
-                              setHowSteps((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx
-                                    ? { ...item, subtitle: { ...item.subtitle, en: val } }
-                                    : item,
-                                ),
-                              )
-                            }
-                            onNeChange={(val) =>
-                              setHowSteps((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx
-                                    ? { ...item, subtitle: { ...item.subtitle, ne: val } }
-                                    : item,
-                                ),
-                              )
-                            }
-                            enableNepali={enableNepali}
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </Card>
-      ) : null}
-
       {/* What we do */}
       <Card className="space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

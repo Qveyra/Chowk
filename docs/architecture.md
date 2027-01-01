@@ -2,13 +2,13 @@
 
 ## Overview
 
-| Concern        | Design                                                                                |
-| -------------- | ------------------------------------------------------------------------------------- |
-| Sites          | `/{slug}` resolves a shop and renders its template (`GENERAL`, `TRACKING`, `MENU_QR`) |
-| Tenant storage | Shared MongoDB database; every tenant document has `shopId`                           |
-| Roles          | `superadmin` manages shops/sites; `shop_admin` manages its own shop                   |
-| Templates      | `GENERAL`, `TRACKING`, `MENU_QR`; see [templates](templates.md)                       |
-| Ads            | `AdSlot` fetches up to 3 active cross-promoted ads from `/public/shops/:slug/ads`     |
+| Concern        | Design                                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sites          | `/{slug}` resolves a shop and renders its template (`GENERAL`, `TRACKING`, `MENU_QR`)                                                                                                            |
+| Tenant storage | Shared MongoDB database; every tenant document has `shopId`                                                                                                                                      |
+| Roles          | `superadmin` manages shops/sites; `shop_admin` manages its own shop                                                                                                                              |
+| Templates      | `GENERAL`, `TRACKING`, `MENU_QR`; every `TRACKING` shop renders one shared bilingual “How tracking works” ticket flow, while What we do/Our story remain per-shop; see [templates](templates.md) |
+| Ads            | `AdSlot` fetches up to 3 active cross-promoted ads from `/public/shops/:slug/ads`                                                                                                                |
 
 ## API modules (`apps/api/src/app.module.ts`)
 

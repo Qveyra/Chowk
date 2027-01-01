@@ -5,7 +5,6 @@ import {
   type PublicCatalogItem,
   type PublicShop,
 } from "@chowk/shared";
-import { Container } from "../ui/container";
 import { Section } from "../ui/section";
 import { localized, telHref, whatsappHref } from "../../lib/shop-helpers";
 import { buildShopThemeCssVars } from "../../lib/theme";
@@ -13,11 +12,10 @@ import { AdSlot } from "./ad-slot";
 import { OurStorySection } from "./general-store/our-story";
 import { WhatWeDoSection } from "./general-store/what-we-do";
 import { ItemCard } from "./item-card";
-import { CategoryShortcuts } from "./shared/category-shortcuts";
+import { HomeCatalogBrowser } from "./shared/home-catalog-browser";
 import { ShopCompactHeader } from "./shared/header";
 import { ShopStatusHero } from "./shared/hero";
 import { HowTrackingWorksSection } from "./shared/how-tracking-works";
-import { ShopItemCard } from "./shared/item-card";
 import { MobileStickyActionBar } from "./shared/mobile-sticky-bar";
 import { TrackingLookupForm } from "./shared/tracking-lookup-form";
 import { ShopFooter } from "./shop-footer";
@@ -194,72 +192,34 @@ export function ShopHome({
         {isGeneral ? (
           <>
             <ShopStatusHero shop={shop} lang={lang} />
-            <CategoryShortcuts slug={shop.slug} lang={lang} categories={categories ?? []} />
-            {displayedItems.length > 0 ? (
-              <section className="py-6 sm:py-8">
-                <Container>
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="text-xl font-semibold text-foreground sm:text-2xl">
-                        {pickLabel(config.featuredTitle, lang)}
-                      </h2>
-                      <Link
-                        href={catalogHref}
-                        className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-                      >
-                        {pickLabel(config.viewCatalogLabel, lang)}
-                      </Link>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                      {displayedItems.map((item, idx) => (
-                        <ShopItemCard key={`${item.sortOrder}-${idx}`} item={item} lang={lang} />
-                      ))}
-                    </div>
-                  </div>
-                </Container>
-              </section>
-            ) : null}
+            <HomeCatalogBrowser
+              slug={shop.slug}
+              lang={lang}
+              categories={categories ?? []}
+              displayedItems={displayedItems}
+              catalogItems={catalogItems ?? []}
+              featuredTitle={pickLabel(config.featuredTitle, lang)}
+              viewCatalogLabel={pickLabel(config.viewCatalogLabel, lang)}
+              catalogHref={catalogHref}
+            />
             <WhatWeDoSection shop={shop} lang={lang} />
             <OurStorySection shop={shop} lang={lang} catalogItems={catalogItems} />
           </>
         ) : isMenuQr ? (
           <>
             <ShopStatusHero shop={shop} lang={lang} compact fallbackIcon="utensils" />
-            <CategoryShortcuts
+            <HomeCatalogBrowser
               slug={shop.slug}
               lang={lang}
               categories={categories ?? []}
+              displayedItems={displayedItems}
+              catalogItems={catalogItems ?? []}
+              featuredTitle={pickLabel(config.featuredTitle, lang)}
+              viewCatalogLabel={pickLabel(config.viewCatalogLabel, lang)}
+              catalogHref={catalogHref}
               allLabel={lang === "ne" ? "सबै परिकार" : "All dishes"}
+              fallbackIcon="utensils"
             />
-            {displayedItems.length > 0 ? (
-              <section className="py-6 sm:py-8">
-                <Container>
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="text-xl font-semibold text-foreground sm:text-2xl">
-                        {pickLabel(config.featuredTitle, lang)}
-                      </h2>
-                      <Link
-                        href={catalogHref}
-                        className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-                      >
-                        {pickLabel(config.viewCatalogLabel, lang)}
-                      </Link>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                      {displayedItems.map((item, idx) => (
-                        <ShopItemCard
-                          key={`${item.sortOrder}-${idx}`}
-                          item={item}
-                          lang={lang}
-                          fallbackIcon="utensils"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </Container>
-              </section>
-            ) : null}
             <WhatWeDoSection shop={shop} lang={lang} />
             <OurStorySection shop={shop} lang={lang} catalogItems={catalogItems} />
           </>
@@ -273,7 +233,7 @@ export function ShopHome({
                 location={shop.location}
               />
             </ShopStatusHero>
-            <HowTrackingWorksSection shop={shop} lang={lang} />
+            <HowTrackingWorksSection lang={lang} />
             <WhatWeDoSection shop={shop} lang={lang} />
             <OurStorySection shop={shop} lang={lang} catalogItems={catalogItems} />
           </>

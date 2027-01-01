@@ -25,6 +25,10 @@
 - [x] 7. Settings: use `FormSection` and `SaveBar`. Disable dependent switches with the reason (SMS needs phone numbers, OTP needs both). Move the `SMS_PROVIDER` note next to the SMS switch in plain words.
 - [x] 8. Against the real API, not mocks: clear a Sections body, save, reload the public page. Old text must not return. Also check the Contact map preview actually renders.
 - [x] 9. Replace native `<select>` everywhere with themed Radix `Select` (and `SearchableSelect` for server-searched shop pickers), plus split `test:responsive` per viewport to prevent 60s cumulative timeout.
+- [x] 10. Global `ads.enabled` switch in Platform Settings (`AdsService.publicForShop` returns `[]` when off) + quick per-ad On/Off `Switch` in `/superadmin/ads`.
+- [x] 10b. Instant click feedback & no double actions: `Button` loading/spinner/`aria-busy`/ref-guard + standardized size/radius scale, `ConfirmDialog`/`FormDialog`/`RowActionsMenu` promise guards, `NavigationProgress` top bar, and 200ms delayed `PageLoader`.
+- [x] 11. Catalog UI overhaul: compact category rows with up/down reorder + rollback & overflow Rename/Delete, `DataTable`/`FilterBar` items with API pagination & mobile stacked cards, and `FormDialog` item modal (`LocalizedField`, `Rs.` price input, compact `ImageUploadField`, chip tags, help text).
+- [x] 12. Standard tracking steps: remove per-shop “How tracking works” editor from Sections, always show the same bilingual EN/NE 3-step ticket flow on every `TRACKING` shop, and ignore saved heading/steps/visibility without deleting DB/API fields.
 
 ## Decisions
 
@@ -37,4 +41,4 @@
 
 ## Next Step
 
-- All 9 tasks complete on `dev`. Ready for user review before merging.
+- All tasks (1-12) complete on `dev`. Ready for user review before merging.

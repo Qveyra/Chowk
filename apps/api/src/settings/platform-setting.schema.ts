@@ -10,6 +10,7 @@ export class PlatformSetting {
     verificationRequired?: boolean;
   };
   @Prop({ type: Object }) sms?: { enabled: boolean };
+  @Prop({ type: Object }) ads?: { enabled: boolean };
   @Prop({ type: Types.ObjectId, default: null }) updatedBy!: Types.ObjectId | null;
   createdAt!: Date;
   updatedAt!: Date;

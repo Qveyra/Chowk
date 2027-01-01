@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
+import { SettingsModule } from "../settings/settings.module";
 import { Shop, ShopSchema } from "../shops/shop.schema";
 import { Ad, AdSchema } from "./ad.schema";
 import { AdsController, PublicAdsController } from "./ads.controller";
@@ -7,6 +8,7 @@ import { AdsService } from "./ads.service";
 
 @Module({
   imports: [
+    SettingsModule,
     MongooseModule.forFeature([
       { name: Ad.name, schema: AdSchema },
       { name: Shop.name, schema: ShopSchema },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -66,7 +66,7 @@ export function ConfirmDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => unknown;
   title: string;
   description: string;
   confirmLabel?: string;
@@ -76,12 +76,32 @@ export function ConfirmDialog({
   requireTextLabel?: string;
 }) {
   const [typedText, setTypedText] = useState("");
+  const [internalPending, setInternalPending] = useState(false);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
-    if (!open) setTypedText("");
+    if (!open) {
+      setTypedText("");
+      setInternalPending(false);
+      inFlightRef.current = false;
+    }
   }, [open]);
 
-  const confirmDisabled = isPending || (Boolean(requireText) && typedText.trim() !== requireText);
+  const busy = isPending || internalPending;
+  const confirmDisabled = busy || (Boolean(requireText) && typedText.trim() !== requireText);
+
+  const handleConfirm = () => {
+    if (confirmDisabled || inFlightRef.current) return;
+    const result: unknown = onConfirm();
+    if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+      inFlightRef.current = true;
+      setInternalPending(true);
+      Promise.resolve(result).finally(() => {
+        inFlightRef.current = false;
+        setInternalPending(false);
+      });
+    }
+  };
 
   return (
     <Dialog open={open} onClose={onClose} title={title}>
@@ -97,21 +117,16 @@ export function ConfirmDialog({
           />
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            disabled={isPending}
-            className="min-h-11 rounded-xl px-4 py-2 text-sm"
-          >
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button
             variant={confirmVariant}
-            onClick={onConfirm}
+            onClick={handleConfirm}
             disabled={confirmDisabled}
-            className="min-h-11 rounded-xl px-4 py-2 text-sm"
+            loading={busy}
           >
-            {isPending ? "Working..." : confirmLabel}
+            {confirmLabel}
           </Button>
         </div>
       </div>
@@ -136,7 +151,7 @@ export function FormDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => unknown;
   title: string;
   description?: string;
   error?: string | null;
@@ -149,13 +164,21 @@ export function FormDialog({
   children: ReactNode;
 }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [internalPending, setInternalPending] = useState(false);
+  const inFlightRef = useRef(false);
+
+  const busy = isPending || internalPending;
 
   useEffect(() => {
-    if (!open) setConfirmDiscard(false);
+    if (!open) {
+      setConfirmDiscard(false);
+      setInternalPending(false);
+      inFlightRef.current = false;
+    }
   }, [open]);
 
   const requestClose = () => {
-    if (isPending) return;
+    if (busy) return;
     if (dirty) {
       setConfirmDiscard(true);
       return;
@@ -170,18 +193,32 @@ export function FormDialog({
         event.preventDefault();
         if (confirmDiscard) {
           setConfirmDiscard(false);
-        } else if (dirty && !isPending) {
+        } else if (dirty && !busy) {
           setConfirmDiscard(true);
-        } else if (!isPending) {
+        } else if (!busy) {
           onClose();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmDiscard, dirty, isPending, onClose, open]);
+  }, [busy, confirmDiscard, dirty, onClose, open]);
 
   if (!open) return null;
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || inFlightRef.current || submitDisabled) return;
+    const result: unknown = onSubmit(event);
+    if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+      inFlightRef.current = true;
+      setInternalPending(true);
+      Promise.resolve(result).finally(() => {
+        inFlightRef.current = false;
+        setInternalPending(false);
+      });
+    }
+  };
 
   return (
     <>
@@ -192,7 +229,7 @@ export function FormDialog({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       >
         <form
-          onSubmit={onSubmit}
+          onSubmit={handleSubmit}
           className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg ${
             maxWidth === "2xl" ? "max-w-2xl" : "max-w-lg"
           }`}
@@ -206,9 +243,9 @@ export function FormDialog({
               type="button"
               variant="ghost"
               onClick={requestClose}
-              disabled={isPending}
+              disabled={busy}
               aria-label="Close dialog"
-              className="min-h-11 min-w-11 shrink-0 rounded-xl p-0"
+              className="min-w-11 shrink-0 p-0"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -227,22 +264,16 @@ export function FormDialog({
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-card px-6 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={requestClose}
-              disabled={isPending}
-              className="min-h-11 rounded-xl px-4 py-2 text-sm"
-            >
+            <Button type="button" variant="secondary" onClick={requestClose} disabled={busy}>
               Cancel
             </Button>
             <Button
               type="submit"
               variant={submitVariant}
-              disabled={isPending || submitDisabled}
-              className="min-h-11 rounded-xl px-4 py-2 text-sm"
+              disabled={busy || submitDisabled}
+              loading={busy}
             >
-              {isPending ? "Saving..." : submitLabel}
+              {submitLabel}
             </Button>
           </div>
         </form>

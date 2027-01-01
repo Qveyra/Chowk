@@ -63,6 +63,9 @@ export interface ShopRecord {
   trackitOrgSlug?: string | null;
   trackitApiKeyPrefix?: string | null;
   trackitConfigured?: boolean;
+  managementSaasSlug?: string | null;
+  managementSaasApiKeyPrefix?: string | null;
+  managementSaasConfigured?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +137,8 @@ export interface UpdateShopInput {
   enabledLanguages?: string[];
   trackitOrgSlug?: string | null;
   trackitApiKey?: string | null;
+  managementSaasSlug?: string | null;
+  managementSaasApiKey?: string | null;
 }
 
 export interface CatalogCategoryInput {
